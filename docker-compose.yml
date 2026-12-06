@@ -15,11 +15,17 @@ services:
     image: fatedier/frpc:v0.61.1
     container_name: mobicam-frpc
     restart: unless-stopped
-    command: ["-c", "/etc/frp/frpc.toml"]
+    entrypoint: ["sh", "-c"]
+    command:
+      - 'if [ -z "$$FRP_AUTH_TOKEN" ]; then echo "FRP_AUTH_TOKEN not set; frpc sidecar idle."; sleep infinity; else exec /usr/bin/frpc -c /etc/frp/frpc.toml; fi'
     depends_on:
       - web
     volumes:
-      - ./frpc.toml:/etc/frp/frpc.toml:ro
+      - ./docker/frpc/frpc.toml:/etc/frp/frpc.toml:ro
+    environment:
+      - FRP_SERVER_ADDR=${FRP_SERVER_ADDR:-159.69.88.243}
+      - FRP_AUTH_TOKEN=${FRP_AUTH_TOKEN:-}
+      - FRP_SUBDOMAIN=${FRP_SUBDOMAIN:-mobicam}
     networks:
       - mobicam-net
 

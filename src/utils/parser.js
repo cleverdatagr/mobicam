@@ -1,3 +1,51 @@
+const AADE_HOST_PATTERNS = [
+  /(^|\.)aade\.gr$/i,
+  /(^|\.)primer\.gr$/i
+];
+
+const AADE_PATH_PATTERN = /\/(mydata|registertransfer|deliverynote)\b/i;
+
+/**
+ * Parses an AADE myDATA Digital Delivery Note QR URL if the URL matches
+ * official AADE/provider domains or known myDATA delivery endpoints.
+ */
+export function parseAadeDeliveryUrl(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== 'string') return null;
+  const trimmed = rawUrl.trim();
+
+  try {
+    const url = new URL(trimmed);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+      return null;
+    }
+
+    const hostMatch = AADE_HOST_PATTERNS.some(re => re.test(url.hostname));
+    const pathMatch = AADE_PATH_PATTERN.test(url.pathname);
+    if (!hostMatch && !pathMatch) {
+      return null;
+    }
+
+    const mark = url.searchParams.get('mark') || url.searchParams.get('MARK') || null;
+    const groupId = url.searchParams.get('groupId') || url.searchParams.get('groupid') || null;
+    const isGroupQr = Boolean(groupId) || /group/i.test(url.pathname);
+
+    return {
+      type: 'aade_delivery',
+      title: 'Ψηφιακό Δελτίο Αποστολής (ΑΑΔΕ myDATA)',
+      url: trimmed,
+      qrUrl: trimmed,
+      hostname: url.hostname,
+      mark,
+      groupId,
+      isGroupQr,
+      isAadeDeliveryNote: true,
+      raw: trimmed
+    };
+  } catch (_) {
+    return null;
+  }
+}
+
 export function parseScanResult(text, formatName = '') {
   if (!text || typeof text !== 'string') {
     return { type: 'text', text: '' };
@@ -43,7 +91,12 @@ export function parseScanResult(text, formatName = '') {
     };
   }
 
-  // 3. URLs
+  // 3. URLs & AADE myDATA Digital Delivery Notes
+  const aadeDelivery = parseAadeDeliveryUrl(trimmed);
+  if (aadeDelivery) {
+    return aadeDelivery;
+  }
+
   try {
     const url = new URL(trimmed);
     if (url.protocol === 'http:' || url.protocol === 'https:') {

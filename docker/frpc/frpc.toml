@@ -1,0 +1,12 @@
+serverAddr = "{{ .Envs.FRP_SERVER_ADDR }}"
+serverPort = 7000
+
+auth.method = "token"
+auth.token = "{{ .Envs.FRP_AUTH_TOKEN }}"
+
+[[proxies]]
+name = "{{ .Envs.FRP_SUBDOMAIN }}"
+type = "http"
+localIP = "web"
+localPort = 80
+subdomain = "{{ .Envs.FRP_SUBDOMAIN }}"

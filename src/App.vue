@@ -84,6 +84,22 @@
             <span class="product-hint">{{ t('productBarcodeDesc') }}</span>
           </div>
 
+          <!-- 4. AADE Digital Delivery Note -->
+          <div v-else-if="latestScan.parsed.type === 'aade_delivery'" class="wifi-box">
+            <div class="wifi-field">
+              <span class="label">Host:</span>
+              <strong class="value">{{ latestScan.parsed.hostname }}</strong>
+            </div>
+            <div v-if="latestScan.parsed.mark" class="wifi-field">
+              <span class="label">MARK:</span>
+              <code class="value-code">{{ latestScan.parsed.mark }}</code>
+            </div>
+            <div v-if="latestScan.parsed.groupId" class="wifi-field">
+              <span class="label">Group ID:</span>
+              <code class="value-code">{{ latestScan.parsed.groupId }}</code>
+            </div>
+          </div>
+
           <!-- Default: Raw Payload Code Box -->
           <div class="payload-box">
             <code>{{ latestScan.text }}</code>
@@ -106,9 +122,9 @@
             🔑 {{ t('copyWifiPass') }}
           </button>
 
-          <!-- Open Web Link -->
+          <!-- Open Web Link / AADE Delivery Note -->
           <a 
-            v-if="latestScan.parsed.type === 'url'" 
+            v-if="latestScan.parsed.type === 'url' || latestScan.parsed.type === 'aade_delivery'" 
             :href="latestScan.parsed.url" 
             target="_blank" 
             rel="noopener noreferrer"
@@ -392,6 +408,7 @@ export default {
         case 'sms': return '💬';
         case 'geo': return '🗺️';
         case 'product': return '🏷️';
+        case 'aade_delivery': return '🚚';
         default: return '📄';
       }
     },

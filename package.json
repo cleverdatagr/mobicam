@@ -1,20 +1,30 @@
 {
   "name": "mobicam",
-  "version": "3.7.0",
-  "private": true,
+  "version": "4.0.0",
+  "description": "Vue 2 camera QR code URL scanner optimized for printed documents",
   "type": "module",
+  "files": [
+    "dist-lib"
+  ],
   "main": "./dist-lib/mobicam.cjs",
   "module": "./dist-lib/mobicam.mjs",
   "style": "./dist-lib/mobicam.css",
+  "sideEffects": [
+    "*.css"
+  ],
   "exports": {
     ".": {
       "import": "./dist-lib/mobicam.mjs",
-      "require": "./dist-lib/mobicam.cjs"
+      "require": "./dist-lib/mobicam.cjs",
+      "default": "./dist-lib/mobicam.mjs"
     },
     "./style.css": "./dist-lib/mobicam.css",
-    "./src": "./src/index.js",
-    "./BarcodeScanner": "./src/components/BarcodeScanner.vue",
-    "./parser": "./src/utils/parser.js"
+    "./dist-lib/mobicam.css": "./dist-lib/mobicam.css",
+    "./package.json": "./package.json"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cleverdatagr/mobicam.git"
   },
   "scripts": {
     "dev": "vite --host",
@@ -29,8 +39,8 @@
     "zxing-wasm": "^1.3.1"
   },
   "devDependencies": {
-    "@vitejs/plugin-vue2": "^2.3.1",
     "@vitejs/plugin-basic-ssl": "^1.2.0",
+    "@vitejs/plugin-vue2": "^2.3.1",
     "vite": "^5.4.11",
     "vue": "^2.7.16"
   }

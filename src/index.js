@@ -1,19 +1,20 @@
 import BarcodeScanner from './components/BarcodeScanner.vue';
-import { parseScanResult, parseAadeDeliveryUrl } from './utils/parser.js';
-import { exportToCSV, exportToJSON, exportToTXT } from './utils/export.js';
+import { parseQrUrl, isHttpUrl, parseScanResult } from './utils/parser.js';
+
+const QrScanner = BarcodeScanner;
 
 function install(Vue) {
+  Vue.component('QrScanner', QrScanner);
   Vue.component('BarcodeScanner', BarcodeScanner);
 }
 
 export {
+  QrScanner,
   BarcodeScanner,
+  parseQrUrl,
+  isHttpUrl,
   parseScanResult,
-  parseAadeDeliveryUrl,
-  exportToCSV,
-  exportToJSON,
-  exportToTXT,
   install
 };
 
-export default BarcodeScanner;
+export default QrScanner;

@@ -1,159 +1,111 @@
 <template>
   <div class="scanner-wrapper">
-    <!-- Quick Action Bar Above Viewport -->
-    <div class="scanner-top-bar">
-      <!-- File Upload Scan Option -->
-      <button @click="triggerFileInput" class="top-btn" :title="lang === 'el' ? 'Σάρωση από αρχείο εικόνας / συλλογή' : 'Scan Image from Gallery / File'">
-        <span class="btn-icon">📁</span>
-        <span class="btn-label">{{ lang === 'el' ? 'Εικόνα' : 'File' }}</span>
-      </button>
-      <input 
-        type="file" 
-        ref="fileInput" 
-        accept="image/*" 
-        class="hidden-file-input" 
-        @change="handleFileUpload" 
-      />
+    <input
+      type="file"
+      ref="fileInput"
+      accept="image/*"
+      class="hidden-file-input"
+      @change="handleFileUpload"
+    />
 
-      <!-- Quick Macro Mode Toggle in Top Bar -->
-      <button 
-        @click="toggleMacroMode" 
-        :class="['top-btn', 'macro-top-btn', { active: isMacroMode }]"
-        :title="lang === 'el' ? 'Macro Mode για πολύ μικρά QR' : 'Macro Mode for small QR codes'"
-      >
-        <span class="btn-icon">🌿</span>
-        <span class="btn-label">Macro</span>
-        <span v-if="isMacroMode" class="macro-badge-mini">ON</span>
-      </button>
-
-      <!-- Torch / Flashlight Toggle in Top Bar (Always visible in grid) -->
-      <button 
-        @click="toggleTorch" 
-        :class="['top-btn', 'torch-top-btn', { active: isTorchOn, 'btn-dim': !isScanning }]"
-        :title="lang === 'el' ? 'Άναμμα / Σβήσιμο Φακού Κινητού' : 'Toggle Camera Flashlight'"
-      >
-        <span class="btn-icon">{{ isTorchOn ? '🔦' : '💡' }}</span>
-        <span class="btn-label">{{ isTorchOn ? (lang === 'el' ? 'Φακός ON' : 'Flash ON') : (lang === 'el' ? 'Φακός' : 'Flash') }}</span>
-      </button>
-
-      <!-- Scanner Tuning Toggle -->
-      <button @click="showSettings = !showSettings" class="top-btn" :class="{ active: showSettings }">
-        <span class="btn-icon">⚙️</span>
-        <span class="btn-label">{{ lang === 'el' ? 'Ρυθμίσεις' : 'Tuning' }}</span>
-      </button>
-    </div>
-
-    <!-- Tuning & Settings Accordion Panel -->
-    <div v-if="showSettings" class="settings-panel">
+    <!-- Tuning & Settings Panel (only when showAdvanced is enabled) -->
+    <div v-if="showAdvanced && showSettings" class="settings-panel">
       <div class="panel-header">
-        <h4>🔧 {{ lang === 'el' ? 'Ρυθμίσεις Κάμερας & Σάρωσης' : 'Camera & Scanner Settings' }}</h4>
-        <button @click="showSettings = false" class="btn-close">✕</button>
+        <h4>🔧 {{ lang === 'el' ? 'Ρυθμίσεις Κάμερας & QR' : 'Camera & QR Settings' }}</h4>
+        <button type="button" @click="showSettings = false" class="btn-close">✕</button>
       </div>
 
       <!-- Engine Status Box -->
       <div class="setting-group engine-info-group">
-        <label>{{ lang === 'el' ? 'Μηχανή Σάρωσης:' : 'Scanning Engine:' }}</label>
+        <label>{{ lang === 'el' ? 'Μηχανή Ανάγνωσης QR:' : 'QR Engine:' }}</label>
         <div class="engine-status-row">
           <span class="engine-pill" :class="{ 'hw-active': isNativeDetectorAvailable }">
-            {{ isNativeDetectorAvailable ? '⚡ Android Native ML Kit (BarcodeDetector)' : '⚙️ Software ZXing WASM' }}
+            {{ isNativeDetectorAvailable ? '⚡ Native GPU ML Kit + ZXing WASM' : '⚙️ ZXing C++ WebAssembly (QR)' }}
           </span>
         </div>
-        <small v-if="isNativeDetectorAvailable">
-          {{ lang === 'el' ? 'Ενεργή η native μηχανή του Android (ML Kit) σε πλήρες κάδρο για ακαριαία ανάγνωση QR & Barcode!' : 'Native Android Google ML Kit active on full GPU stream for instant QR & Barcode reading!' }}
-        </small>
-        <small v-else>
-          {{ lang === 'el' ? 'Χρήση μηχανής ZXing WebAssembly σε πλήρες κάδρο.' : 'Using ZXing WebAssembly engine on full frame.' }}
+        <small>
+          {{ lang === 'el'
+            ? 'Διπλή ανάλυση (Πλήρες κάδρο + 1:1 κέντρο) αποκλειστικά για QR κωδικούς εγγράφων.'
+            : 'Dual-pass (Full frame + 1:1 native center crop) dedicated to document QR codes.' }}
         </small>
       </div>
 
-      <!-- Format Filter Mode -->
-      <div v-if="!formats || formats.length === 0" class="setting-group">
-        <label>{{ lang === 'el' ? 'Τύποι Κωδικών:' : 'Code Formats:' }}</label>
+      <!-- URL Filter Mode -->
+      <div class="setting-group">
+        <label>{{ lang === 'el' ? 'Φίλτρο Περιεχομένου QR:' : 'QR Payload Filter:' }}</label>
         <div class="pill-group">
-          <button 
-            :class="['pill-btn', { selected: localQrOnly }]" 
-            @click="setQrOnly(true)"
+          <button
+            type="button"
+            :class="['pill-btn', { selected: localUrlOnly }]"
+            @click="localUrlOnly = true"
           >
-            🎯 {{ lang === 'el' ? 'Μόνο QR (Προτεινόμενο για ΑΑΔΕ)' : 'QR Only' }}
+            🔗 {{ lang === 'el' ? 'Μόνο Σύνδεσμοι URL (http/https)' : 'URLs Only (http/https)' }}
           </button>
-          <button 
-            :class="['pill-btn', { selected: !localQrOnly }]" 
-            @click="setQrOnly(false)"
+          <button
+            type="button"
+            :class="['pill-btn', { selected: !localUrlOnly }]"
+            @click="localUrlOnly = false"
           >
-            🏷️ {{ lang === 'el' ? 'QR + Barcodes' : 'QR + Barcodes' }}
+            📄 {{ lang === 'el' ? 'Όλα τα QR' : 'Any QR Payload' }}
           </button>
         </div>
       </div>
 
       <!-- Camera Selection & Hardware Capabilities Group -->
       <div v-if="cameras.length > 0" class="setting-group camera-selection-group">
-        <label>📷 {{ lang === 'el' ? 'Πίσω Κάμερα (Αυτόματη επιλογή):' : 'Rear Camera (Auto-Selected):' }}</label>
-        <select 
-          v-model="selectedCameraId" 
-          @change="onCameraSelectChange" 
+        <label>📷 {{ lang === 'el' ? 'Πίσω Κάμερα:' : 'Rear Camera:' }}</label>
+        <select
+          v-model="selectedCameraId"
+          @change="onCameraSelectChange"
           class="camera-select-dropdown"
         >
           <option v-for="(cam, idx) in cameras" :key="cam.id" :value="cam.id">
-            {{ isCameraZero(cam) ? '⭐ ' + (cam.label || 'Camera 0') + ' (' + (lang === 'el' ? 'Κύρια - Φακός & AF' : 'Main - Flash & AF') + ')' : (cam.label || `Camera ${idx + 1}`) }}
+            {{ isCameraZero(cam)
+              ? '⭐ ' + (cam.label || 'Camera 0') + ' (' + (lang === 'el' ? 'Κύρια - Φακός & AF' : 'Main - Flash & AF') + ')'
+              : (cam.label || `Camera ${idx + 1}`) }}
           </option>
         </select>
         <div class="camera-caps-summary">
           <span class="cap-tag" :class="{ 'cap-ok': hasTorch, 'cap-no': !hasTorch }">
-            {{ hasTorch ? '🔦 Φακός LED: ΝΑΙ' : '💡 Φακός LED: ΟΧΙ' }}
+            {{ hasTorch
+              ? (lang === 'el' ? '🔦 Φακός LED: ΝΑΙ' : '🔦 Torch: YES')
+              : (lang === 'el' ? '💡 Φακός LED: ΟΧΙ' : '💡 Torch: NO') }}
           </span>
-          <span class="cap-tag cap-ok">
-            🎯 Autofocus: ΝΑΙ
-          </span>
-          <span class="cap-tag" v-if="videoResolution">
-            📐 {{ videoResolution }}
-          </span>
-          <span class="cap-tag" v-if="maxZoom > 1">
-            🔍 Zoom: {{ maxZoom.toFixed(1) }}x
-          </span>
+          <span class="cap-tag cap-ok">🎯 Autofocus</span>
+          <span class="cap-tag" v-if="videoResolution">📐 {{ videoResolution }}</span>
+          <span class="cap-tag" v-if="maxZoom > 1">🔍 {{ maxZoom.toFixed(1) }}x</span>
         </div>
       </div>
 
-      <!-- Macro Mode Switch & Zoom setting -->
-      <div class="setting-group macro-setting-box">
+      <!-- Dedicated Hardware Macro Lens Switch (only if device actually exposes one) -->
+      <div v-if="hasMacroCamera" class="setting-group macro-setting-box">
         <div class="setting-row">
-          <label>🌿 {{ lang === 'el' ? 'Λειτουργία Macro (Πολύ μικρά QR)' : 'Macro Mode (Small QR Codes)' }}</label>
-          <button 
-            :class="['pill-btn', { selected: isMacroMode }]" 
+          <label>🌿 {{ lang === 'el' ? 'Φακός Macro' : 'Hardware Macro Lens' }}</label>
+          <button
+            type="button"
+            :class="['pill-btn', { selected: isMacroMode }]"
             @click="toggleMacroMode"
           >
-            {{ isMacroMode ? '✔ ' + (lang === 'el' ? 'ΕΝΕΡΓΟ' : 'ACTIVE') : (lang === 'el' ? 'ΑΝΕΝΕΡΓΟ' : 'OFF') }}
+            {{ isMacroMode ? '✔ ' + (lang === 'el' ? 'ΕΝΕΡΓΟΣ' : 'ACTIVE') : (lang === 'el' ? 'ΑΝΕΝΕΡΓΟΣ' : 'OFF') }}
           </button>
-        </div>
-        <small>{{ lang === 'el' ? 'Εφαρμόζει zoom εστίασης για πολύ μικρά QR codes από απόσταση 12-18cm.' : 'Applies zoom and close-range focus for small QR codes at 12-18cm.' }}</small>
-        
-        <div v-if="isMacroMode" class="macro-sub-settings">
-          <label>{{ lang === 'el' ? 'Επίπεδο Macro Zoom:' : 'Macro Zoom Level:' }} {{ macroZoomLevel }}x</label>
-          <input 
-            type="range" 
-            min="1.5" 
-            :max="maxZoom > 1 ? maxZoom : 4.0" 
-            step="0.5" 
-            v-model.number="macroZoomLevel" 
-            @input="onMacroZoomChanged"
-          >
         </div>
       </div>
 
       <!-- Video Orientation & Contrast Quick Toggles -->
       <div class="setting-group filter-setting-box">
-        <label>{{ lang === 'el' ? 'Εικόνα & Φίλτρα:' : 'Image & Filters:' }}</label>
+        <label>{{ lang === 'el' ? 'Εικόνα & Αντίθεση:' : 'Image & Contrast:' }}</label>
         <div class="pill-group">
-          <button 
-            :class="['pill-btn', { selected: isFlipped }]" 
+          <button
+            type="button"
+            :class="['pill-btn', { selected: isFlipped }]"
             @click="toggleFlip"
-            :title="lang === 'el' ? 'Χρήσιμο αν η κάμερα δείχνει τα γράμματα ανάποδα' : 'Useful if camera mirrors text'"
           >
-            🪞 {{ lang === 'el' ? 'Αντιστροφή Καθρέφτη (Flip)' : 'Mirror Flip' }}
+            🪞 {{ lang === 'el' ? 'Καθρέφτης (Flip)' : 'Mirror Flip' }}
           </button>
-          <button 
-            :class="['pill-btn', { selected: isHighContrast }]" 
+          <button
+            type="button"
+            :class="['pill-btn', { selected: isHighContrast }]"
             @click="isHighContrast = !isHighContrast"
-            :title="lang === 'el' ? 'Αυξάνει την αντίθεση σε γυαλιστερές επιφάνειες' : 'Boosts contrast on glossy packaging'"
           >
             🌓 {{ lang === 'el' ? 'Ενίσχυση Αντίθεσης' : 'High Contrast' }}
           </button>
@@ -162,19 +114,21 @@
 
       <!-- Scan Area Mode -->
       <div class="setting-group">
-        <label>{{ lang === 'el' ? 'Περιοχή Σάρωσης:' : 'Scan Area Mode:' }}</label>
+        <label>{{ lang === 'el' ? 'Περιοχή Σάρωσης:' : 'Scan Area:' }}</label>
         <div class="pill-group">
-          <button 
-            :class="['pill-btn', { selected: scanAreaMode === 'full' }]" 
+          <button
+            type="button"
+            :class="['pill-btn', { selected: scanAreaMode === 'full' }]"
             @click="setScanAreaMode('full')"
           >
-            🌐 {{ lang === 'el' ? 'Πλήρης Οθόνη (Όλα τα μεγέθη)' : 'Full Viewport' }}
+            🌐 {{ lang === 'el' ? 'Πλήρες Κάδρο + 1:1 Κέντρο' : 'Full Frame + 1:1 Center' }}
           </button>
-          <button 
-            :class="['pill-btn', { selected: scanAreaMode === 'box' }]" 
+          <button
+            type="button"
+            :class="['pill-btn', { selected: scanAreaMode === 'box' }]"
             @click="setScanAreaMode('box')"
           >
-            🎯 {{ lang === 'el' ? 'Στοχευμένο Πλαίσιο' : 'Target Box' }}
+            🎯 {{ lang === 'el' ? 'Μόνο Πλαίσιο Κέντρου' : 'Target Box Only' }}
           </button>
         </div>
       </div>
@@ -187,13 +141,13 @@
 
       <!-- Granular Zoom Slider -->
       <div v-if="maxZoom > 1" class="setting-group">
-        <label>Manual Zoom: {{ currentZoom.toFixed(1) }}x</label>
-        <input 
-          type="range" 
-          :min="minZoom" 
-          :max="maxZoom" 
-          step="0.1" 
-          v-model.number="currentZoom" 
+        <label>Zoom: {{ currentZoom.toFixed(1) }}x</label>
+        <input
+          type="range"
+          :min="minZoom"
+          :max="maxZoom"
+          step="0.1"
+          v-model.number="currentZoom"
           @input="applySpecificZoom(currentZoom)"
         >
       </div>
@@ -201,12 +155,12 @@
       <!-- Feedback Toggles -->
       <div class="setting-group toggles-row">
         <label class="checkbox-label">
-          <input type="checkbox" v-model="localSound"> 
-          <span>🔔 {{ lang === 'el' ? 'Ήχος Σάρωσης' : 'Beep Sound' }}</span>
+          <input type="checkbox" v-model="localSound">
+          <span>🔔 {{ lang === 'el' ? 'Ήχος' : 'Beep' }}</span>
         </label>
         <label class="checkbox-label">
-          <input type="checkbox" v-model="localVibrate"> 
-          <span>📳 {{ lang === 'el' ? 'Δόνηση' : 'Vibration' }}</span>
+          <input type="checkbox" v-model="localVibrate">
+          <span>📳 {{ lang === 'el' ? 'Δόνηση' : 'Vibrate' }}</span>
         </label>
       </div>
 
@@ -215,43 +169,67 @@
           <input type="checkbox" v-model="localPreventConsecutive">
           <span>🛡️ {{ lang === 'el' ? 'Αποφυγή διπλής σάρωσης στη σειρά' : 'Block consecutive duplicate scans' }}</span>
         </label>
-        <small>{{ lang === 'el' ? 'Δεν ξανασαρώνει τον ίδιο κωδικό αν βγει και ξαναμπεί στο κάδρο, μέχρι να σαρωθεί άλλος.' : 'Ignores the same code re-entering frame until a different code is scanned.' }}</small>
       </div>
     </div>
 
-    <!-- Primary Control Action Bar - Top Placement for Instant Visibility -->
+    <!-- Primary Control Action Bar -->
     <div class="action-bar action-bar-top">
-      <button 
-        v-if="!isScanning" 
-        @click="startScanning" 
-        class="mobicam-btn mobicam-btn-primary"
-        :disabled="isInitializing"
-      >
-        <span v-if="isInitializing" class="spinner">⏳ {{ lang === 'el' ? 'Εκκίνηση Κάμερας...' : 'Starting Camera...' }}</span>
-        <span v-else>▶ {{ lang === 'el' ? 'Έναρξη Σάρωσης (Live)' : 'Start Scanner (Live)' }}</span>
-      </button>
-
-      <div v-else class="action-bar-split">
-        <button 
-          v-if="isScanPaused"
-          @click="resumeScanning" 
-          class="mobicam-btn mobicam-btn-primary"
+      <div class="action-bar-split">
+        <button
+          v-if="!isScanning"
+          type="button"
+          @click="startScanning"
+          class="mobicam-btn mobicam-btn-primary mobicam-btn-grow"
+          :disabled="isInitializing"
         >
-          ▶ {{ lang === 'el' ? 'Επόμενη Σάρωση' : 'Scan Next' }}
+          <span v-if="isInitializing" class="spinner">⏳ {{ lang === 'el' ? 'Εκκίνηση Κάμερας...' : 'Starting Camera...' }}</span>
+          <span v-else>▶ {{ lang === 'el' ? 'Σάρωση QR' : 'Scan QR' }}</span>
         </button>
-        <button 
-          @click="stopScanning" 
-          class="mobicam-btn mobicam-btn-danger"
+
+        <template v-else>
+          <button
+            v-if="isScanPaused"
+            type="button"
+            @click="resumeScanning"
+            class="mobicam-btn mobicam-btn-primary mobicam-btn-grow"
+          >
+            ▶ {{ lang === 'el' ? 'Επόμενο QR' : 'Scan Next QR' }}
+          </button>
+          <button
+            type="button"
+            @click="stopScanning"
+            class="mobicam-btn mobicam-btn-danger mobicam-btn-grow"
+          >
+            ⏹ {{ lang === 'el' ? 'Διακοπή' : 'Stop' }}
+          </button>
+        </template>
+
+        <button
+          type="button"
+          @click="triggerFileInput"
+          class="mobicam-btn-icon"
+          :title="lang === 'el' ? 'Σάρωση QR από εικόνα / αρχείο' : 'Scan QR from image file'"
         >
-          ⏹ {{ lang === 'el' ? 'Διακοπή Σάρωσης' : 'Stop Scanner' }}
+          📁
+        </button>
+
+        <button
+          v-if="showAdvanced"
+          type="button"
+          @click="showSettings = !showSettings"
+          :class="['mobicam-btn-icon', { active: showSettings }]"
+          :title="lang === 'el' ? 'Ρυθμίσεις' : 'Settings'"
+        >
+          ⚙️
         </button>
       </div>
     </div>
 
     <!-- Viewport Container -->
-    <div 
-      class="viewport-box" 
-      :class="{ 'macro-active-viewport': isMacroMode, 'is-idle': !isScanning }" ref="viewportBox"
+    <div
+      class="viewport-box"
+      :class="{ 'macro-active-viewport': isMacroMode, 'is-idle': !isScanning }"
+      ref="viewportBox"
       @touchstart="handleTouchStart"
       @touchmove="handleTouchMove"
       @touchend="handleTouchEnd"
@@ -265,10 +243,10 @@
       </transition>
 
       <!-- Camera Video Target -->
-      <div 
-        v-show="isScanning" 
-        :id="elementId" 
-        class="qr-video-target" 
+      <div
+        v-show="isScanning"
+        :id="elementId"
+        class="qr-video-target"
         :style="cssZoomTransform"
       >
         <video
@@ -281,16 +259,16 @@
       </div>
 
       <!-- Tap-to-Focus Visual Indicator Ring -->
-      <div 
-        v-if="focusIndicator.show" 
-        class="focus-indicator" 
+      <div
+        v-if="focusIndicator.show"
+        class="focus-indicator"
         :class="{ 'macro-focus': isMacroMode }"
         :style="{ left: focusIndicator.x + 'px', top: focusIndicator.y + 'px' }"
       ></div>
 
-      <!-- Detected Code Real-time Bounding Box -->
-      <div 
-        v-if="detectedBox.show" 
+      <!-- Detected QR Real-time Bounding Box -->
+      <div
+        v-if="detectedBox.show"
         class="detected-box-overlay"
         :style="{
           left: detectedBox.x + 'px',
@@ -306,8 +284,8 @@
           <div class="idle-icon">📷</div>
           <div class="idle-ring"></div>
         </div>
-        <p class="idle-text">{{ lang === 'el' ? 'Η κάμερα είναι σε αναμονή' : 'Camera is in standby' }}</p>
-        <span class="idle-sub">{{ lang === 'el' ? 'Πατήστε εδώ για έναρξη ή ανεβάστε αρχείο εικόνας' : 'Tap here to start or upload an image file' }}</span>
+        <p class="idle-text">{{ lang === 'el' ? 'Κάμερα QR σε αναμονή' : 'QR Camera in standby' }}</p>
+        <span class="idle-sub">{{ lang === 'el' ? 'Πατήστε για σάρωση QR ή επιλέξτε εικόνα' : 'Tap to scan QR code or upload an image' }}</span>
       </div>
 
       <!-- Paused Overlay (When pauseOnScan is enabled) -->
@@ -317,18 +295,15 @@
         </div>
       </div>
 
-      <!-- Active Scanning Overlay (Laser & Reticle) -->
+      <!-- Active Scanning Overlay (Laser & Square QR Reticle) -->
       <div v-if="isScanning && !isScanPaused" class="viewfinder-overlay" :class="{ 'box-mode': scanAreaMode === 'box', 'macro-overlay': isMacroMode }">
-        <!-- Reticle Corners -->
         <div class="reticle-box" :style="reticleBoxStyle" :class="{ 'macro-reticle': isMacroMode }">
-          <!-- Laser Scanning Line -->
           <div v-if="showLaser" class="laser-beam" :class="{ 'laser-macro': isMacroMode }"></div>
           <div class="corner top-left"></div>
           <div class="corner top-right"></div>
           <div class="corner bottom-left"></div>
           <div class="corner bottom-right"></div>
 
-          <!-- Macro Mode Center Target Crosshair -->
           <div v-if="isMacroMode" class="macro-crosshair">
             <div class="crosshair-h"></div>
             <div class="crosshair-v"></div>
@@ -340,108 +315,74 @@
         <div v-if="scanFlashActive" class="scan-flash-overlay"></div>
       </div>
 
-      <!-- Macro Mode Floating HUD Badge -->
+      <!-- Macro Lens Active HUD Badge (only when switched to hardware macro lens) -->
       <div v-if="isScanning && isMacroMode" class="macro-hud-badge">
         <span class="macro-glow-dot"></span>
-        <span>🌿 MACRO {{ currentZoom > 1 ? currentZoom.toFixed(1) + 'x' : 'ACTIVE' }}</span>
+        <span>🌿 MACRO LENS</span>
       </div>
 
       <!-- Floating Over-Video Controls -->
       <div v-if="isScanning" class="floating-overlay-controls">
-        <!-- Dedicated Macro Mode Toggle Button -->
-        <button 
-          @click.stop="toggleMacroMode" 
-          :class="['icon-btn', 'macro-btn', { active: isMacroMode }]" 
-          :title="lang === 'el' ? 'Macro Mode (για ένσημα & μικρά QR)' : 'Macro Mode (for tiny QR & stamps)'"
+        <button
+          v-if="hasMacroCamera"
+          type="button"
+          @click.stop="toggleMacroMode"
+          :class="['icon-btn', 'macro-btn', { active: isMacroMode }]"
+          :title="lang === 'el' ? 'Εναλλαγή σε φακό Macro' : 'Switch to Macro Lens'"
         >
           🌿
         </button>
 
-        <!-- Mirror Flip Toggle -->
-        <button 
-          @click.stop="toggleFlip" 
-          :class="['icon-btn', 'flip-btn', { active: isFlipped }]" 
-          :title="lang === 'el' ? 'Αντιστροφή Καθρέφτη (Flip)' : 'Mirror Flip'"
-        >
-          🪞
-        </button>
-
-        <!-- Contrast Boost Toggle -->
-        <button 
-          @click.stop="isHighContrast = !isHighContrast" 
-          :class="['icon-btn', 'contrast-btn', { active: isHighContrast }]" 
-          :title="lang === 'el' ? 'Ενίσχυση Αντίθεσης' : 'Contrast Boost'"
-        >
-          🌓
-        </button>
-
-        <!-- Torch Toggle (Always visible during scan) -->
-        <button 
-          @click.stop="toggleTorch" 
-          :class="['icon-btn', 'torch-btn', { active: isTorchOn }]" 
-          :title="lang === 'el' ? 'Άναμμα / Σβήσιμο Φακού' : 'Flashlight'"
+        <button
+          type="button"
+          @click.stop="toggleTorch"
+          :class="['icon-btn', 'torch-btn', { active: isTorchOn }]"
+          :title="lang === 'el' ? 'Φακός' : 'Flashlight'"
         >
           {{ isTorchOn ? '🔦' : '💡' }}
         </button>
 
-        <!-- Switch Camera Toggle -->
-        <button 
-          v-if="cameras.length > 1" 
-          @click.stop="cycleCamera" 
-          class="icon-btn" 
+        <button
+          v-if="cameras.length > 1"
+          type="button"
+          @click.stop="cycleCamera"
+          class="icon-btn"
           :title="lang === 'el' ? 'Εναλλαγή Κάμερας' : 'Switch Camera'"
         >
           🔄
         </button>
       </div>
 
-      <!-- Quick Zoom Pill Bar (Bottom Overlay on Camera) - Always Available like Google Lens -->
+      <!-- Quick Zoom Pill Bar -->
       <div v-if="isScanning" class="floating-zoom-bar">
-        <button 
-          v-for="zoomLevel in availableZoomPresets" 
+        <button
+          v-for="zoomLevel in availableZoomPresets"
           :key="zoomLevel.val"
+          type="button"
           @click.stop="applySpecificZoom(zoomLevel.val)"
-          :class="['zoom-pill', { active: Math.abs(currentZoom - zoomLevel.val) < 0.2, 'macro-pill': zoomLevel.isMacro }]"
+          :class="['zoom-pill', { active: Math.abs(currentZoom - zoomLevel.val) < 0.15 }]"
         >
           {{ zoomLevel.label }}
         </button>
       </div>
     </div>
 
-    <!-- Guidance Chips -->
-    <div v-if="isScanning && isMacroMode && macroGuidanceVisible" class="macro-guidance-chip">
-      <span class="chip-text">
-        🌿 <strong>{{ lang === 'el' ? 'Συμβουλή Macro:' : 'Macro Tip:' }}</strong>
-        {{ lang === 'el' ? 'Κρατήστε το κινητό στα 12-18cm και αγγίξτε την οθόνη (Tap) πάνω στο QR για να κλειδώσει η εστίαση!' : 'Hold phone at 12-18cm and tap the screen on the QR to lock focus!' }}
-      </span>
-      <button @click="macroGuidanceVisible = false" class="chip-dismiss">✕</button>
-    </div>
-
-    <!-- Torch Anti-Glare & Focus Guidance Chip -->
-    <div v-if="isScanning && isTorchOn && torchGuidanceVisible" class="torch-guidance-chip">
-      <span class="chip-text">
-        🔦 <strong>{{ lang === 'el' ? 'Συμβουλή Φακού:' : 'Torch Tip:' }}</strong>
-        {{ lang === 'el' ? 'Κρατήστε απόσταση 15-20 εκ. για αποφυγή αντανάκλασης. Αγγίξτε την οθόνη (Tap) για άμεση εστίαση!' : 'Hold 15-20cm away to avoid glare. Tap screen to refocus!' }}
-      </span>
-      <button @click="torchGuidanceVisible = false" class="chip-dismiss">✕</button>
-    </div>
-
-    <!-- Camera & Engine Metadata Badges -->
-    <div v-if="isScanning" class="status-badges-container">
+    <!-- Camera & Engine Metadata Badges (only when showAdvanced is enabled) -->
+    <div v-if="showAdvanced && isScanning" class="status-badges-container">
       <div class="badge-row">
         <span class="info-badge engine-badge">
-          {{ isNativeDetectorAvailable ? '⚡ Google Lens ML Kit' : '⚙️ SW ZXing' }}
+          {{ isNativeDetectorAvailable ? '⚡ ML Kit + WASM QR' : '⚙️ ZXing WASM QR' }}
         </span>
         <span v-if="videoResolution" class="info-badge camera-badge">
           📐 {{ videoResolution }}
         </span>
         <span class="info-badge" :class="isMacroMode ? 'macro-status-badge' : 'mode-badge'">
-          {{ isMacroMode ? '🌿 Macro Mode' : (localQrOnly ? '🎯 QR Only' : '⚡ QR + Barcodes') }}
+          {{ isMacroMode ? '🌿 Macro Lens' : (localUrlOnly ? '🔗 QR URL' : '🎯 QR') }}
         </span>
         <span v-if="isHighContrast" class="info-badge contrast-badge">
           🌓 High Contrast
         </span>
-        <span v-if="currentZoom > 1" class="info-badge zoom-badge">
+        <span v-if="currentZoom !== 1" class="info-badge zoom-badge">
           🔍 {{ currentZoom.toFixed(1) }}x
         </span>
         <span v-if="isTorchOn" class="info-badge torch-active-badge">
@@ -453,71 +394,38 @@
     <!-- Error Alert Banner -->
     <div v-if="errorMessage" class="error-banner">
       <span>⚠️ {{ errorMessage }}</span>
-      <button @click="errorMessage = ''" class="btn-dismiss-err">✕</button>
+      <button type="button" @click="errorMessage = ''" class="btn-dismiss-err">✕</button>
     </div>
   </div>
 </template>
 
 <script>
 import { readBarcodesFromImageData, setZXingModuleOverrides } from "zxing-wasm/reader";
+import { parseQrUrl, parseScanResult } from "../utils/parser.js";
 
-const FORMAT_MAP = {
-  qr_code: { native: "qr_code", zxing: "QRCode" },
-  qrcode: { native: "qr_code", zxing: "QRCode" },
-  code_128: { native: "code_128", zxing: "Code128" },
-  code128: { native: "code_128", zxing: "Code128" },
-  code_39: { native: "code_39", zxing: "Code39" },
-  code39: { native: "code_39", zxing: "Code39" },
-  ean_13: { native: "ean_13", zxing: "EAN-13" },
-  "ean-13": { native: "ean_13", zxing: "EAN-13" },
-  ean13: { native: "ean_13", zxing: "EAN-13" },
-  ean_8: { native: "ean_8", zxing: "EAN-8" },
-  "ean-8": { native: "ean_8", zxing: "EAN-8" },
-  ean8: { native: "ean_8", zxing: "EAN-8" },
-  upc_a: { native: "upc_a", zxing: "UPC-A" },
-  "upc-a": { native: "upc_a", zxing: "UPC-A" },
-  upca: { native: "upc_a", zxing: "UPC-A" },
-  upc_e: { native: "upc_e", zxing: "UPC-E" },
-  "upc-e": { native: "upc_e", zxing: "UPC-E" },
-  upce: { native: "upc_e", zxing: "UPC-E" },
-  data_matrix: { native: "data_matrix", zxing: "DataMatrix" },
-  datamatrix: { native: "data_matrix", zxing: "DataMatrix" },
-  aztec: { native: "aztec", zxing: "Aztec" },
-  pdf417: { native: "pdf417", zxing: "PDF417" },
-  pdf_417: { native: "pdf417", zxing: "PDF417" },
-  itf: { native: "itf", zxing: "ITF" }
+const ZXING_QR_OPTIONS = {
+  formats: ["QRCode"],
+  tryHarder: true,
+  tryRotate: true,
+  tryInvert: true,
+  tryDownscale: true,
+  maxNumberOfSymbols: 1
 };
 
-const DEFAULT_SCAN_FORMATS = [
-  "qr_code",
-  "code_128",
-  "code_39",
-  "ean_13",
-  "ean_8",
-  "upc_a",
-  "upc_e"
-];
-
-const TWO_D_FORMATS = new Set([
-  "QR_CODE",
-  "QRCODE",
-  "DATA_MATRIX",
-  "DATAMATRIX",
-  "AZTEC",
-  "PDF417",
-  "PDF_417"
-]);
-
 export default {
-  name: "BarcodeScanner",
+  name: "QrScanner",
   props: {
     elementId: {
       type: String,
-      default: "barcode-reader-view"
+      default: "qr-reader-view"
     },
     autoStart: {
       type: Boolean,
       default: false
+    },
+    urlOnly: {
+      type: Boolean,
+      default: true
     },
     soundOnScan: {
       type: Boolean,
@@ -547,18 +455,6 @@ export default {
       type: String,
       default: ""
     },
-    qrOnly: {
-      type: Boolean,
-      default: false
-    },
-    formats: {
-      type: Array,
-      default: null
-    },
-    confirm1dFrames: {
-      type: Number,
-      default: 3
-    },
     preventConsecutive: {
       type: Boolean,
       default: true
@@ -566,6 +462,10 @@ export default {
     showLaser: {
       type: Boolean,
       default: true
+    },
+    showAdvanced: {
+      type: Boolean,
+      default: false
     }
   },
   data() {
@@ -576,13 +476,8 @@ export default {
       isScanPaused: false,
       lastConfirmedText: "",
       lastDuplicateToastAt: 0,
+      lastInvalidToastAt: 0,
       recentScans: {},
-      pending1d: {
-        text: "",
-        format: "",
-        count: 0,
-        lastAt: 0
-      },
       startLoopTimer: null,
       refocusTimers: [],
       detectedBoxTimer: null,
@@ -596,10 +491,8 @@ export default {
       toastType: "info",
       toastTimer: null,
       hardwareCapabilities: {},
-      isAutoSwitching: false,
       audioCtx: null,
       isNativeDetectorAvailable: false,
-      supportedNativeFormats: [],
       nativeBarcodeDetector: null,
       nativeScanTimer: null,
       scanFlashActive: false,
@@ -607,9 +500,9 @@ export default {
       cropCanvas: null,
       cropCtx: null,
       isDetecting: false,
+      frameTick: 0,
       wasmTick: 0,
 
-      // Target Tracking Overlay
       detectedBox: {
         show: false,
         x: 0,
@@ -618,38 +511,29 @@ export default {
         h: 0
       },
 
-      // Macro Mode & Image Features
       isMacroMode: false,
-      macroZoomLevel: 2.5,
-      normalSavedZoom: 1,
       hasMacroCamera: false,
       macroCameraId: null,
       normalCameraId: null,
-      macroGuidanceVisible: true,
-      torchGuidanceVisible: true,
       digitalZoomFallback: 1,
       isFlipped: false,
       isHighContrast: false,
 
-      // Settings & Scan Tuning
       showSettings: false,
-      localQrOnly: this.qrOnly,
-      scanAreaMode: "full", // 'full' (omni-scan) | 'box'
-      localCrop: 70,
+      localUrlOnly: this.urlOnly,
+      scanAreaMode: "full",
+      localCrop: 65,
       localSound: this.soundOnScan,
       localVibrate: this.vibrateOnScan,
       localPreventConsecutive: this.preventConsecutive,
 
-      // Hardware Zoom & Capabilities
       currentZoom: 1,
       minZoom: 1,
       maxZoom: 1,
 
-      // Pinch to Zoom state
       initialPinchDistance: null,
       initialPinchZoom: 1,
 
-      // Tap-to-Focus UI state
       focusIndicator: {
         show: false,
         x: 0,
@@ -659,70 +543,49 @@ export default {
     };
   },
   computed: {
-    engineName() {
-      const hw = this.isNativeDetectorAvailable ? "HW BarcodeDetector (ML Kit)" : "SW ZXing";
-      return hw;
-    },
-    activeCameraLabel() {
-      if (!this.selectedCameraId || this.cameras.length === 0) return "";
-      const cam = this.cameras.find(c => c.id === this.selectedCameraId);
-      let label = cam ? cam.label : "Camera";
-      if (label.length > 32) {
-        label = label.split(',').pop().trim();
-      }
-      return label;
-    },
     cssZoomTransform() {
       const transforms = [];
       if (this.isFlipped) {
-        transforms.push('scaleX(-1)');
+        transforms.push("scaleX(-1)");
       }
       if (this.digitalZoomFallback > 1) {
         transforms.push(`scale(${this.digitalZoomFallback})`);
       }
       const styles = {};
       if (transforms.length > 0) {
-        styles.transform = transforms.join(' ');
-        styles.transformOrigin = 'center center';
-        styles.transition = 'transform 0.2s ease';
+        styles.transform = transforms.join(" ");
+        styles.transformOrigin = "center center";
+        styles.transition = "transform 0.2s ease";
       }
       if (this.isHighContrast) {
-        styles.filter = 'contrast(1.65) brightness(1.08) grayscale(0.85)';
+        styles.filter = "contrast(1.65) brightness(1.08) grayscale(0.85)";
       }
       return styles;
     },
     availableZoomPresets() {
-      const presets = [
-        { label: "1x", val: 1.0, isMacro: false },
-        { label: "1.5x", val: 1.5, isMacro: false },
-        { label: "2x", val: 2.0, isMacro: false },
-        { label: "🌿 Macro", val: 2.5, isMacro: true },
-        { label: "3x", val: 3.0, isMacro: false }
-      ];
-      if (this.maxZoom > 3.0 && !presets.some(p => Math.abs(p.val - this.maxZoom) < 0.1)) {
-        presets.push({ label: `${this.maxZoom.toFixed(1)}x`, val: this.maxZoom, isMacro: false });
+      const presets = [];
+      if (this.minZoom < 0.95) {
+        presets.push({ label: `${Number(this.minZoom.toFixed(1))}x`, val: this.minZoom });
+      }
+      presets.push({ label: "1x", val: 1.0 });
+      const upper = this.maxZoom > 1 ? this.maxZoom : 3.0;
+      [1.5, 2.0, 3.0].forEach(val => {
+        if (val <= upper + 0.05) {
+          presets.push({ label: `${val}x`, val });
+        }
+      });
+      if (this.maxZoom > 3.1 && !presets.some(p => Math.abs(p.val - this.maxZoom) < 0.15)) {
+        presets.push({ label: `${this.maxZoom.toFixed(1)}x`, val: this.maxZoom });
       }
       return presets;
     },
-    activeFormatKeys() {
-      if (this.formats && this.formats.length > 0) {
-        return this.formats.map(f => String(f).trim().toLowerCase()).filter(Boolean);
-      }
-      return this.localQrOnly ? ["qr_code"] : DEFAULT_SCAN_FORMATS;
-    },
-    zxingFormats() {
-      const mapped = this.activeFormatKeys
-        .map(k => (FORMAT_MAP[k] ? FORMAT_MAP[k].zxing : null))
-        .filter(Boolean);
-      return [...new Set(mapped.length > 0 ? mapped : ["QRCode"])];
-    },
     reticleBoxStyle() {
-      if (this.scanAreaMode === 'full') {
+      if (this.scanAreaMode === "full") {
         return {
-          width: '88%',
-          height: '88%',
-          top: '6%',
-          left: '6%'
+          width: "84%",
+          height: "84%",
+          top: "8%",
+          left: "8%"
         };
       }
       const size = this.localCrop;
@@ -736,24 +599,15 @@ export default {
     }
   },
   watch: {
+    urlOnly(val) { this.localUrlOnly = val; },
     soundOnScan(val) { this.localSound = val; },
     vibrateOnScan(val) { this.localVibrate = val; },
     preventConsecutive(val) { this.localPreventConsecutive = val; },
-    wasmPath(val) { this.configureZXingWasmPath(val); },
-    qrOnly(val) {
-      this.localQrOnly = val;
-      this.rebuildNativeDetector();
-    },
-    formats() {
-      this.rebuildNativeDetector();
-    }
+    wasmPath(val) { this.configureZXingWasmPath(val); }
   },
   mounted() {
-    try {
-      localStorage.removeItem("mobicam_torch_camera_id");
-    } catch (_) {}
     this.configureZXingWasmPath(this.wasmPath);
-    this.checkNativeBarcodeDetector();
+    this.initNativeQrDetector();
     if (this.autoStart) {
       this.startScanning();
     }
@@ -817,59 +671,32 @@ export default {
     resetDedupe() {
       this.lastConfirmedText = "";
       this.lastDuplicateToastAt = 0;
+      this.lastInvalidToastAt = 0;
       this.recentScans = {};
-      this.pending1d = { text: "", format: "", count: 0, lastAt: 0 };
     },
 
-    setQrOnly(enabled) {
-      if (this.localQrOnly === enabled) return;
-      this.localQrOnly = enabled;
-      this.pending1d = { text: "", format: "", count: 0, lastAt: 0 };
-      this.rebuildNativeDetector();
-    },
-
-    rebuildNativeDetector() {
-      if (!this.isNativeDetectorAvailable || typeof window === "undefined" || !("BarcodeDetector" in window)) {
+    async initNativeQrDetector() {
+      if (typeof window === "undefined" || !("BarcodeDetector" in window)) {
+        this.isNativeDetectorAvailable = false;
+        this.nativeBarcodeDetector = null;
         return;
       }
-      const desiredNative = [...new Set(
-        this.activeFormatKeys
-          .map(k => (FORMAT_MAP[k] ? FORMAT_MAP[k].native : k))
-          .filter(Boolean)
-      )];
-      const filtered = this.supportedNativeFormats.length > 0
-        ? desiredNative.filter(f => this.supportedNativeFormats.includes(f))
-        : desiredNative;
       try {
-        this.nativeBarcodeDetector = filtered.length > 0
-          ? new window.BarcodeDetector({ formats: filtered })
-          : new window.BarcodeDetector();
-      } catch (ctorErr) {
-        console.warn("[Google ML Kit] Error rebuilding BarcodeDetector with formats:", ctorErr);
-        this.nativeBarcodeDetector = new window.BarcodeDetector();
-      }
-    },
-
-    async checkNativeBarcodeDetector() {
-      if (typeof window !== "undefined" && "BarcodeDetector" in window) {
+        const supported = await window.BarcodeDetector.getSupportedFormats();
+        if (Array.isArray(supported) && supported.includes("qr_code")) {
+          this.nativeBarcodeDetector = new window.BarcodeDetector({ formats: ["qr_code"] });
+          this.isNativeDetectorAvailable = true;
+        } else {
+          this.nativeBarcodeDetector = null;
+          this.isNativeDetectorAvailable = false;
+        }
+      } catch (_) {
         try {
-          const supported = await window.BarcodeDetector.getSupportedFormats();
-          console.log("[Google ML Kit] Supported formats on this device:", supported);
-          if (supported && supported.length > 0) {
-            this.supportedNativeFormats = supported;
-            this.isNativeDetectorAvailable = true;
-            this.rebuildNativeDetector();
-            console.log("[Google ML Kit] Successfully initialized Android BarcodeDetector!");
-          }
-        } catch (e) {
-          console.warn("[Google ML Kit] BarcodeDetector init error:", e);
-          try {
-            this.nativeBarcodeDetector = new window.BarcodeDetector();
-            this.isNativeDetectorAvailable = true;
-          } catch (e2) {
-            this.isNativeDetectorAvailable = false;
-            this.nativeBarcodeDetector = null;
-          }
+          this.nativeBarcodeDetector = new window.BarcodeDetector({ formats: ["qr_code"] });
+          this.isNativeDetectorAvailable = true;
+        } catch (__) {
+          this.nativeBarcodeDetector = null;
+          this.isNativeDetectorAvailable = false;
         }
       }
     },
@@ -888,38 +715,27 @@ export default {
       this.isFlipped = !this.isFlipped;
     },
 
-    // Macro Mode Master Toggle
     async toggleMacroMode() {
-      this.isMacroMode = !this.isMacroMode;
-      this.macroGuidanceVisible = true;
+      if (!this.hasMacroCamera || !this.macroCameraId) {
+        this.showToast(
+          this.lang === "el" ? "Δεν εντοπίστηκε ξεχωριστός φακός Macro" : "No separate macro lens detected",
+          "info",
+          2000
+        );
+        return;
+      }
 
       if (this.isMacroMode) {
-        this.normalSavedZoom = this.currentZoom;
-        const targetMacroZoom = this.maxZoom > 1 
-          ? Math.min(this.maxZoom, Math.max(this.minZoom, this.macroZoomLevel))
-          : this.macroZoomLevel;
-        
-        await this.applySpecificZoom(targetMacroZoom);
-        this.applyCloseFocusOptimization();
+        this.selectedCameraId = this.normalCameraId || (this.cameras[0] && this.cameras[0].id) || null;
+        this.isMacroMode = false;
       } else {
-        await this.applySpecificZoom(this.normalSavedZoom || 1);
-        this.digitalZoomFallback = 1;
-        this.applyContinuousFocus();
+        this.selectedCameraId = this.macroCameraId;
+        this.isMacroMode = true;
       }
-    },
 
-    onMacroZoomChanged() {
-      if (this.isMacroMode && this.isScanning) {
-        this.applySpecificZoom(this.macroZoomLevel);
+      if (this.isScanning) {
+        await this.restartScanner();
       }
-    },
-
-    async applyCloseFocusOptimization() {
-      await this.triggerActiveRefocus();
-    },
-
-    async applyContinuousFocus() {
-      await this.syncTrackConstraints();
     },
 
     setScanAreaMode(mode) {
@@ -934,7 +750,7 @@ export default {
       }
     },
 
-    showToast(msg, type = "info", duration = 3500) {
+    showToast(msg, type = "info", duration = 3000) {
       this.toastMessage = msg;
       this.toastType = type;
       if (this.toastTimer) clearTimeout(this.toastTimer);
@@ -943,29 +759,38 @@ export default {
       }, duration);
     },
 
+    emitError(err, fallbackMsg) {
+      const message = fallbackMsg || this.formatErrorMessage(err);
+      this.errorMessage = message;
+      this.$emit("error", {
+        name: (err && err.name) || "ScannerError",
+        message,
+        raw: err || null
+      });
+    },
+
     async onCameraSelectChange() {
+      this.isMacroMode = Boolean(this.macroCameraId && this.selectedCameraId === this.macroCameraId);
       await this.restartScanner();
     },
 
     findCameraZero(cameras) {
       if (!cameras || cameras.length === 0) return null;
 
-      // 1. Explicitly search for Camera 0 (Android Camera2 Main Sensor with Flash & AF)
       const cam0 = cameras.find(c => {
         const l = (c.label || "").toLowerCase();
         if (l.includes("0.5") || l.includes("0.6") || l.includes("front") || l.includes("selfie")) return false;
-        return l.includes("camera2 0") || 
-               l.includes("camera 0") || 
-               l.includes("cam 0") || 
-               l.includes("rear 0") || 
-               l.includes("back 0") || 
-               l.includes("facing back 0") || 
-               l.includes("id 0") || 
+        return l.includes("camera2 0") ||
+               l.includes("camera 0") ||
+               l.includes("cam 0") ||
+               l.includes("rear 0") ||
+               l.includes("back 0") ||
+               l.includes("facing back 0") ||
+               l.includes("id 0") ||
                /\b0\b/.test(l);
       });
       if (cam0) return cam0;
 
-      // 2. Search for main or primary or wide (excluding auxiliary)
       const mainCam = cameras.find(c => {
         const l = (c.label || "").toLowerCase();
         if (l.includes("ultra") || l.includes("0.5") || l.includes("0.6") || l.includes("tele") || l.includes("depth") || l.includes("macro") || l.includes("front")) return false;
@@ -980,11 +805,11 @@ export default {
       if (!cam) return false;
       const l = (cam.label || "").toLowerCase();
       if (l.includes("0.5") || l.includes("0.6") || l.includes("front") || l.includes("selfie")) return false;
-      return l.includes("camera2 0") || 
-             l.includes("camera 0") || 
-             l.includes("rear 0") || 
-             l.includes("back 0") || 
-             l.includes("id 0") || 
+      return l.includes("camera2 0") ||
+             l.includes("camera 0") ||
+             l.includes("rear 0") ||
+             l.includes("back 0") ||
+             l.includes("id 0") ||
              /\b0\b/.test(l) ||
              cam.id === this.normalCameraId;
     },
@@ -999,36 +824,38 @@ export default {
           .filter(d => d.kind === "videoinput")
           .map(d => ({ id: d.deviceId, label: d.label || "" }));
 
-        // Browsers hide device labels until camera permission has been granted
         if (videoDevices.length === 0 || videoDevices.every(d => !d.label)) {
           return false;
         }
 
-        // 1. Filter out all front / selfie cameras
         const rearCameras = videoDevices.filter(d => {
           const label = d.label.toLowerCase();
-          const isFront = label.includes("front") || 
-                          label.includes("user") || 
-                          label.includes("selfie") || 
-                          label.includes("μπροστά") || 
-                          label.includes("face") || 
-                          label.includes("camera2 1") ||
-                          label.includes("forward");
+          const isExplicitRear = label.includes("facing back") || label.includes("rear");
+          const isFront = !isExplicitRear && (
+            label.includes("front") ||
+            label.includes("user") ||
+            label.includes("selfie") ||
+            label.includes("μπροστά") ||
+            label.includes("face") ||
+            label.includes("camera2 1") ||
+            label.includes("forward")
+          );
           return !isFront;
         });
 
         this.cameras = rearCameras.length > 0 ? rearCameras : videoDevices;
-        console.log("[Available Rear Cameras]:", this.cameras.map(d => `${d.id}: ${d.label}`));
 
-        // 2. ALWAYS identify Camera 0 as the primary camera
         const cam0 = this.findCameraZero(this.cameras);
         this.normalCameraId = cam0 ? cam0.id : this.cameras[0].id;
+        const macroCam = this.cameras.find(c => /\bmacro\b|\bclose\b/i.test(c.label || ""));
+        this.macroCameraId = macroCam ? macroCam.id : null;
+        this.hasMacroCamera = Boolean(macroCam);
         if (!this.selectedCameraId || !this.cameras.some(c => c.id === this.selectedCameraId)) {
           this.selectedCameraId = this.normalCameraId;
         }
+        this.isMacroMode = Boolean(this.macroCameraId && this.selectedCameraId === this.macroCameraId);
         return true;
-      } catch (err) {
-        console.warn("Could not enumerate cameras, falling back to facingMode 'environment'", err);
+      } catch (_) {
         return false;
       }
     },
@@ -1037,7 +864,6 @@ export default {
       const video = this.getVideoElement();
       if (video && video.videoWidth && video.videoHeight) {
         this.videoResolution = `${video.videoWidth}x${video.videoHeight}`;
-        console.log("[Camera] Active sensor resolution:", this.videoResolution);
       }
     },
 
@@ -1057,8 +883,6 @@ export default {
     async openCameraStream(deviceId = null) {
       let stream = await navigator.mediaDevices.getUserMedia(this.buildVideoConstraints(deviceId));
 
-      // On first-ever permission prompt, labels were hidden before getUserMedia.
-      // Now that permission is granted, enumerate cameras and switch to Camera 0 if needed.
       if (!deviceId && this.cameras.length === 0) {
         const hasLabels = await this.fetchAvailableCameras();
         if (hasLabels && this.selectedCameraId) {
@@ -1097,9 +921,10 @@ export default {
     async startScanning() {
       if (this.isScanning || this.isInitializing) return;
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        this.errorMessage = this.lang === "el"
+        const msg = this.lang === "el"
           ? "Η πρόσβαση στην κάμερα απαιτεί HTTPS και υποστηριζόμενο browser."
           : "Camera access requires HTTPS and a supported browser.";
+        this.emitError({ name: "HttpsRequiredError", message: msg }, msg);
         return;
       }
 
@@ -1119,16 +944,18 @@ export default {
         }
 
         if (!this.nativeBarcodeDetector) {
-          await this.checkNativeBarcodeDetector();
+          await this.initNativeQrDetector();
         }
 
         await this.openCameraStream(this.selectedCameraId);
 
         this.isScanning = true;
         this.isScanPaused = false;
+        this.frameTick = 0;
+        this.wasmTick = 0;
         this.resetDedupe();
         this.$emit("status-change", true);
-        
+
         if (this.startLoopTimer) clearTimeout(this.startLoopTimer);
         this.startLoopTimer = setTimeout(async () => {
           this.startLoopTimer = null;
@@ -1137,27 +964,24 @@ export default {
           await this.syncTrackConstraints();
           await this.triggerActiveRefocus();
           this.measureVideoResolution();
-          
-          if (this.isMacroMode) {
-            const targetZoom = this.maxZoom > 1 ? Math.min(this.maxZoom, this.macroZoomLevel) : this.macroZoomLevel;
-            await this.applySpecificZoom(targetZoom);
-            await this.applyCloseFocusOptimization();
-          }
-
-          // Start Ultra-Fast Google Lens / ML Kit + ZXing-WASM detector loop
-          this.startNativeVideoLoop();
-        }, 350);
-
+          this.startQrVideoLoop();
+        }, 300);
       } catch (err) {
-        console.error("Camera start error:", err);
-        this.errorMessage = this.formatErrorMessage(err);
+        this.emitError(err);
       } finally {
         this.isInitializing = false;
       }
     },
 
-    // Single Unified Turbo Loop: Google ML Kit GPU + WebAssembly ZXing-C++ reader
-    startNativeVideoLoop() {
+    /**
+     * Dual-Resolution Shipping-Document QR Loop (20fps):
+     * - Strictly scans QR codes only (ignores adjacent 1D courier/product barcodes on waybills).
+     * - Pass A: Native GPU ML Kit on full 1080p stream.
+     * - Pass B: Alternates full-frame (1080px) and 1:1 native-sensor center crop (55%) so
+     *   tiny high-density URL QRs printed in corners of A4/thermal shipping documents decode
+     *   without downscaling blur.
+     */
+    startQrVideoLoop() {
       if (!this.isScanning) return;
       if (this.nativeScanTimer) clearInterval(this.nativeScanTimer);
 
@@ -1182,85 +1006,78 @@ export default {
           let cropY = 0;
           let frameScale = 1;
 
-          const useTargetedCrop = this.scanAreaMode === "box" || this.isMacroMode;
+          const forceBoxMode = this.scanAreaMode === "box";
 
-          // Engine 1: Native Google ML Kit on full unclipped video (when in full viewport mode)
-          if (this.nativeBarcodeDetector && !useTargetedCrop) {
+          // Pass 1: Native GPU ML Kit on full unclipped video
+          if (this.nativeBarcodeDetector && !forceBoxMode) {
             try {
               const fullResults = await this.nativeBarcodeDetector.detect(video);
-              if (fullResults && fullResults.length > 0) {
+              if (fullResults && fullResults.length > 0 && fullResults[0].rawValue) {
                 detectedCode = {
                   text: fullResults[0].rawValue,
-                  format: (fullResults[0].format || "QR_CODE").toUpperCase(),
-                  box: fullResults[0].boundingBox
+                  box: fullResults[0].boundingBox || null
                 };
               }
-            } catch (e) { }
+            } catch (_) {}
           }
 
-          // Engine 2 / Targeted Crop:
-          // - In normal 'full' mode: draw the ENTIRE unclipped frame (scaled to max 960px) so wide/rotated barcodes are never chopped!
-          // - In 'box' or 'macro' mode: crop the targeted center region at 1:1 sensor resolution.
+          // Pass 2: Canvas extraction (alternating 1:1 native-sensor center crop & full frame)
           if (!detectedCode && vw >= 100) {
             if (!this.cropCanvas) {
               this.cropCanvas = document.createElement("canvas");
               this.cropCtx = this.cropCanvas.getContext("2d", { willReadFrequently: true });
             }
 
+            const tick = this.frameTick++;
+            const useCenterDetailCrop = forceBoxMode || (tick % 2 === 1);
+
             let canvasW = vw;
             let canvasH = vh;
 
-            if (useTargetedCrop) {
-              const cropRatio = this.scanAreaMode === "box"
+            if (useCenterDetailCrop) {
+              const cropRatio = forceBoxMode
                 ? Math.max(0.3, Math.min(0.95, this.localCrop / 100))
-                : 0.40;
+                : 0.55;
               const cropW = Math.floor(Math.min(vw, vh) * cropRatio);
               cropX = Math.floor((vw - cropW) / 2);
               cropY = Math.floor((vh - cropW) / 2);
               canvasW = cropW;
               canvasH = cropW;
               fromCrop = true;
+              frameScale = 1;
               this.cropCanvas.width = canvasW;
               this.cropCanvas.height = canvasH;
               this.cropCtx.drawImage(video, cropX, cropY, cropW, cropW, 0, 0, canvasW, canvasH);
             } else {
-              frameScale = Math.min(1, 960 / Math.max(vw, vh));
+              frameScale = Math.min(1, 1080 / Math.max(vw, vh));
               canvasW = Math.round(vw * frameScale);
               canvasH = Math.round(vh * frameScale);
+              fromCrop = false;
               this.cropCanvas.width = canvasW;
               this.cropCanvas.height = canvasH;
               this.cropCtx.drawImage(video, 0, 0, vw, vh, 0, 0, canvasW, canvasH);
             }
 
-            // Try ML Kit on targeted crop when in box/macro mode
-            if (this.nativeBarcodeDetector && useTargetedCrop) {
+            // Native GPU ML Kit on 1:1 center detail crop (catches tiny dense shipping-doc QRs)
+            if (this.nativeBarcodeDetector && useCenterDetailCrop) {
               try {
                 const cropResults = await this.nativeBarcodeDetector.detect(this.cropCanvas);
-                if (cropResults && cropResults.length > 0) {
+                if (cropResults && cropResults.length > 0 && cropResults[0].rawValue) {
                   detectedCode = {
                     text: cropResults[0].rawValue,
-                    format: (cropResults[0].format || "QR_CODE").toUpperCase(),
-                    box: cropResults[0].boundingBox
+                    box: cropResults[0].boundingBox || null
                   };
                 }
-              } catch (e) { }
+              } catch (_) {}
             }
 
-            // WebAssembly ZXing-C++ Reader (primary on iOS/desktop; throttled backup on Android)
-            const shouldRunWasm = !this.nativeBarcodeDetector || (this.wasmTick++ % 5 === 0);
+            // ZXing-C++ WebAssembly QR Reader (primary on iOS/desktop; every 3rd tick backup on Android)
+            const shouldRunWasm = !this.nativeBarcodeDetector || (this.wasmTick++ % 3 === 0);
             if (!detectedCode && shouldRunWasm) {
               try {
                 const imgData = this.cropCtx.getImageData(0, 0, canvasW, canvasH);
-                const wasmResults = await readBarcodesFromImageData(imgData, {
-                  formats: this.zxingFormats,
-                  tryHarder: true,
-                  tryRotate: true,
-                  tryInvert: this.isMacroMode,
-                  tryDownscale: false,
-                  minLineCount: 3
-                });
-
-                if (wasmResults && wasmResults.length > 0) {
+                const wasmResults = await readBarcodesFromImageData(imgData, ZXING_QR_OPTIONS);
+                if (wasmResults && wasmResults.length > 0 && wasmResults[0].text) {
                   const match = wasmResults[0];
                   let box = null;
                   if (match.position) {
@@ -1268,29 +1085,31 @@ export default {
                     const maxX = Math.max(match.position.topRight.x, match.position.bottomRight.x);
                     const minY = Math.min(match.position.topLeft.y, match.position.topRight.y);
                     const maxY = Math.max(match.position.bottomLeft.y, match.position.bottomRight.y);
-                    box = { x: minX, y: minY, width: Math.max(10, maxX - minX), height: Math.max(10, maxY - minY) };
+                    box = {
+                      x: minX,
+                      y: minY,
+                      width: Math.max(10, maxX - minX),
+                      height: Math.max(10, maxY - minY)
+                    };
                   }
                   detectedCode = {
                     text: match.text,
-                    format: (match.format || "QR_CODE").toUpperCase(),
-                    box: box
+                    box
                   };
                 }
-              } catch (wasmErr) { }
+              } catch (_) {}
             }
           }
 
           if (detectedCode && detectedCode.text) {
-            const accepted = this.handleScanSuccess(detectedCode.text, {
-              result: {
-                format: { formatName: detectedCode.format },
-                raw: detectedCode
-              }
-            });
+            const accepted = this.handleScanSuccess(
+              detectedCode.text,
+              { format: "QR_CODE", raw: detectedCode },
+              { source: "camera" }
+            );
 
             if (accepted && detectedCode.box) {
               const videoRect = video.getBoundingClientRect();
-              // Video renders with object-fit: cover inside a 1:1 viewport; compute actual cover scale & crop offset
               const coverScale = Math.max(videoRect.width / vw, videoRect.height / vh);
               const offsetX = (vw * coverScale - videoRect.width) / 2;
               const offsetY = (vh * coverScale - videoRect.height) / 2;
@@ -1316,13 +1135,14 @@ export default {
               this.detectedBoxTimer = setTimeout(() => { this.detectedBox.show = false; }, 350);
             }
           }
-        } catch (_) { } finally {
+        } catch (_) {
+        } finally {
           this.isDetecting = false;
         }
-      }, 50); // Single unified loop runs every 50ms (20fps)!
+      }, 50);
     },
 
-    stopNativeVideoLoop() {
+    stopQrVideoLoop() {
       if (this.nativeScanTimer) {
         clearInterval(this.nativeScanTimer);
         this.nativeScanTimer = null;
@@ -1331,7 +1151,7 @@ export default {
     },
 
     async stopScanning() {
-      this.stopNativeVideoLoop();
+      this.stopQrVideoLoop();
       this.clearTimers();
       this.isScanPaused = false;
       this.resetDedupe();
@@ -1343,9 +1163,7 @@ export default {
       if (this.mediaStream) {
         try {
           this.mediaStream.getTracks().forEach(track => track.stop());
-        } catch (err) {
-          console.error("Failed to stop media tracks cleanly:", err);
-        }
+        } catch (_) {}
         this.mediaStream = null;
       }
       const video = this.getVideoElement();
@@ -1368,35 +1186,42 @@ export default {
       await this.stopScanning();
     },
 
-    handleScanSuccess(decodedText, decodedResult, { bypassCooldown = false, bypassConsensus = false } = {}) {
-      if (!decodedText) return false;
+    handleScanSuccess(decodedText, rawMeta = null, { source = "camera", bypassCooldown = false } = {}) {
+      if (!decodedText || typeof decodedText !== "string") return false;
+      const trimmed = decodedText.trim();
+      if (!trimmed) return false;
       if (!bypassCooldown && this.isScanPaused) return false;
 
       const now = Date.now();
-      const formatName = String(
-        decodedResult?.result?.format?.formatName || "QR_CODE"
-      ).toUpperCase();
-      const is2d = TWO_D_FORMATS.has(formatName);
+      const parsedUrl = parseQrUrl(trimmed);
 
-      // 1D linear barcodes can suffer single-frame motion/glare misreads while moving.
-      // Require N consistent reads within 600ms before accepting a 1D code.
-      if (!bypassConsensus && !is2d && this.confirm1dFrames > 1) {
-        if (this.pending1d.text === decodedText && (now - this.pending1d.lastAt) <= 600) {
-          this.pending1d.count += 1;
-          this.pending1d.lastAt = now;
-        } else {
-          this.pending1d = { text: decodedText, format: formatName, count: 1, lastAt: now };
+      if (this.localUrlOnly && !parsedUrl) {
+        this.$emit("invalid-qr", {
+          text: trimmed,
+          source,
+          timestamp: new Date().toISOString()
+        });
+
+        if (source === "file") {
+          this.errorMessage = this.lang === "el"
+            ? "Ο κωδικός QR στην εικόνα δεν περιέχει έγκυρο σύνδεσμο (http/https URL)."
+            : "The QR code in this image does not contain a valid http/https URL.";
+        } else if ((now - this.lastInvalidToastAt) > 2500) {
+          this.lastInvalidToastAt = now;
+          this.showToast(
+            this.lang === "el" ? "⚠️ Το QR δεν είναι σύνδεσμος URL" : "⚠️ QR code is not a valid URL",
+            "warning",
+            1800
+          );
         }
-        if (this.pending1d.count < this.confirm1dFrames) {
-          return false;
-        }
+        return false;
       }
 
-      if (!bypassCooldown && this.localPreventConsecutive && this.lastConfirmedText === decodedText) {
+      if (!bypassCooldown && this.localPreventConsecutive && this.lastConfirmedText === trimmed) {
         if ((now - this.lastDuplicateToastAt) > 2500) {
           this.lastDuplicateToastAt = now;
           this.showToast(
-            this.lang === "el" ? "✓ Ήδη σαρώθηκε (σαρώστε επόμενο κωδικό)" : "✓ Already scanned (scan next code)",
+            this.lang === "el" ? "✓ Ήδη σαρώθηκε (σαρώστε επόμενο QR)" : "✓ Already scanned (scan next QR)",
             "info",
             1500
           );
@@ -1405,41 +1230,44 @@ export default {
       }
 
       if (!bypassCooldown && this.cooldownMs > 0) {
-        // Prune expired cooldown entries
         Object.keys(this.recentScans).forEach(key => {
           if ((now - this.recentScans[key]) >= this.cooldownMs) {
             delete this.recentScans[key];
           }
         });
 
-        // Sliding per-code gate: keeps refreshing while code stays in frame
-        // and prevents a stray misread from resetting cooldown for the real code.
-        if (this.recentScans[decodedText] && (now - this.recentScans[decodedText]) < this.cooldownMs) {
-          this.recentScans[decodedText] = now;
+        if (this.recentScans[trimmed] && (now - this.recentScans[trimmed]) < this.cooldownMs) {
+          this.recentScans[trimmed] = now;
           return false;
         }
-        this.recentScans[decodedText] = now;
+        this.recentScans[trimmed] = now;
       }
 
-      this.lastConfirmedText = decodedText;
-      this.pending1d = { text: "", format: "", count: 0, lastAt: 0 };
+      this.lastConfirmedText = trimmed;
 
       this.scanFlashActive = true;
       if (this.scanFlashTimer) clearTimeout(this.scanFlashTimer);
       this.scanFlashTimer = setTimeout(() => { this.scanFlashActive = false; }, 250);
 
       if (this.localSound) {
-        try { this.playSuccessBeep(); } catch (e) { }
+        try { this.playSuccessBeep(); } catch (_) {}
       }
 
       if (this.localVibrate && "vibrate" in navigator) {
-        try { navigator.vibrate(80); } catch (e) { }
+        try { navigator.vibrate(80); } catch (_) {}
       }
 
+      const parsed = parsedUrl || parseScanResult(trimmed);
       this.$emit("scan", {
-        text: decodedText,
-        result: decodedResult,
-        timestamp: new Date().toISOString()
+        url: parsedUrl ? parsedUrl.url : null,
+        text: trimmed,
+        isUrl: Boolean(parsedUrl),
+        parsedUrl: parsedUrl || null,
+        parsed,
+        format: "QR_CODE",
+        source,
+        timestamp: new Date().toISOString(),
+        result: rawMeta
       });
 
       if (this.stopOnScan && this.isScanning) {
@@ -1455,8 +1283,10 @@ export default {
       if (this.cameras.length < 2) return;
       const currentIndex = this.cameras.findIndex(c => c.id === this.selectedCameraId);
       const nextIndex = (currentIndex + 1) % this.cameras.length;
-      this.selectedCameraId = this.cameras[nextIndex].id;
-      const camLabel = this.cameras[nextIndex].label || `Camera ${nextIndex + 1}`;
+      const nextCam = this.cameras[nextIndex];
+      this.selectedCameraId = nextCam.id;
+      this.isMacroMode = Boolean(this.macroCameraId && nextCam.id === this.macroCameraId);
+      const camLabel = nextCam.label || `Camera ${nextIndex + 1}`;
       this.showToast(`📷 ${camLabel}`, "info", 2000);
 
       await this.restartScanner();
@@ -1467,22 +1297,21 @@ export default {
         const track = this.getActiveVideoTrack();
         const capabilities = (track && track.getCapabilities ? track.getCapabilities() : null) || {};
         this.hardwareCapabilities = capabilities;
-        console.log("[Camera Capabilities]", capabilities);
 
         this.hasTorch = capabilities.torch !== undefined ? Boolean(capabilities.torch) : false;
         if (capabilities.zoom) {
           this.minZoom = capabilities.zoom.min || 1;
           this.maxZoom = Math.min(capabilities.zoom.max || 1, 5);
-          this.currentZoom = this.minZoom;
+          this.currentZoom = 1 >= this.minZoom && 1 <= this.maxZoom ? 1 : this.minZoom;
         }
-      } catch (e) {
+      } catch (_) {
         this.hasTorch = false;
         this.maxZoom = 1;
       }
     },
 
     async applySpecificZoom(zoomVal) {
-      if (this.maxZoom > 1) {
+      if (this.maxZoom > 1 || this.minZoom < 1) {
         const targetZoom = Math.max(this.minZoom, Math.min(zoomVal, this.maxZoom));
         this.currentZoom = targetZoom;
         this.digitalZoomFallback = 1;
@@ -1498,32 +1327,20 @@ export default {
       if (!track) return false;
 
       const caps = (track.getCapabilities && track.getCapabilities()) || {};
+      const adv = {
+        torch: !!this.isTorchOn,
+        focusMode: "continuous",
+        exposureMode: "continuous",
+        whiteBalanceMode: "continuous"
+      };
 
-      // 1. Build the unified advanced constraint set
-      const adv = {};
-
-      // Torch / Flashlight state
-      adv.torch = !!this.isTorchOn;
-
-      // Continuous Autofocus (Crucial: Prevents lens freezing or resetting to infinity!)
-      adv.focusMode = "continuous";
-
-      // Continuous Auto-Exposure
-      adv.exposureMode = "continuous";
-
-      // Continuous White Balance
-      adv.whiteBalanceMode = "continuous";
-
-      // Hardware Zoom
-      if (caps.zoom && this.currentZoom > 1) {
+      if (caps.zoom && this.currentZoom !== 1) {
         const minZ = caps.zoom.min || 1;
         const maxZ = caps.zoom.max || 1;
         adv.zoom = Math.max(minZ, Math.min(this.currentZoom, maxZ));
       }
 
-      // Anti-Glare Exposure Compensation:
-      // When torch shines on white receipt paper at close range, reduce exposure by -0.8 to -1.0 EV
-      // to eliminate white burnout / glare reflection that blinds the sensor and autofocus.
+      // Anti-glare exposure compensation on white A4 / glossy thermal shipping paper
       if (caps.exposureCompensation) {
         if (this.isTorchOn) {
           const minEV = caps.exposureCompensation.min !== undefined ? caps.exposureCompensation.min : -2;
@@ -1533,18 +1350,13 @@ export default {
         }
       }
 
-      // Merge runtime overrides
       Object.assign(adv, options);
 
-      // Attempt 1: Combined full constraint
       try {
         await track.applyConstraints({ advanced: [adv] });
         return true;
-      } catch (errCombined) {
-        console.warn("[CameraConstraints] Combined applyConstraints failed, trying minimal:", errCombined);
-      }
+      } catch (_) {}
 
-      // Attempt 2: Minimal torch + focusMode continuous
       try {
         const minAdv = { torch: !!this.isTorchOn };
         if (!caps.focusMode || (Array.isArray(caps.focusMode) && caps.focusMode.includes("continuous"))) {
@@ -1552,20 +1364,15 @@ export default {
         }
         await track.applyConstraints({ advanced: [minAdv] });
         return true;
-      } catch (errMin) {
-        console.warn("[CameraConstraints] Minimal torch+focus failed:", errMin);
-      }
+      } catch (_) {}
 
-      // Attempt 3: Isolated torch applyConstraints
       try {
         await track.applyConstraints({ advanced: [{ torch: !!this.isTorchOn }] });
         try {
           await track.applyConstraints({ advanced: [{ focusMode: "continuous" }] });
         } catch (_) {}
         return true;
-      } catch (errIsolated) {
-        console.warn("[CameraConstraints] Isolated torch failed:", errIsolated);
-      }
+      } catch (_) {}
 
       return false;
     },
@@ -1575,13 +1382,11 @@ export default {
       if (!track) return;
 
       try {
-        // Step 1: Force Android Camera2 to perform an active autofocus sweep
         await track.applyConstraints({
           advanced: [{ focusMode: "single-shot" }]
         });
       } catch (_) {}
 
-      // Step 2: Lock back into continuous autofocus & re-sync all parameters
       const refocusTimer = setTimeout(async () => {
         if (!this.isScanning) return;
         try {
@@ -1598,7 +1403,6 @@ export default {
       }
 
       const track = this.getActiveVideoTrack();
-
       if (!track) {
         this.showToast(this.lang === "el" ? "⚠️ Δεν βρέθηκε ενεργή κάμερα" : "⚠️ No active video track", "error");
         return;
@@ -1608,61 +1412,31 @@ export default {
       this.isTorchOn = targetTorch;
 
       const applied = await this.syncTrackConstraints();
-
       if (applied) {
         this.hasTorch = true;
         this.showToast(
-          this.isTorchOn 
-            ? (this.lang === "el" ? "🔦 Φακός: Ενεργός (Anti-Glare & Εστίαση)" : "🔦 Flashlight: ON") 
+          this.isTorchOn
+            ? (this.lang === "el" ? "🔦 Φακός: Ενεργός (Anti-Glare)" : "🔦 Flashlight: ON")
             : (this.lang === "el" ? "💡 Φακός: Ανενεργός" : "💡 Flashlight: OFF"),
           "info",
-          2500
+          2200
         );
-
-        // When torch turns ON or OFF, immediately trigger autofocus sweeps so the lens never blurs!
         this.refocusTimers.push(
           setTimeout(() => { if (this.isScanning) this.triggerActiveRefocus(); }, 100),
           setTimeout(() => { if (this.isScanning) this.triggerActiveRefocus(); }, 450)
         );
-
       } else {
-        // Fallback: If combined failed, try isolated torch application
-        let isolatedSuccess = false;
-        try {
-          await track.applyConstraints({
-            advanced: [{ torch: targetTorch }]
-          });
-          isolatedSuccess = true;
-        } catch (e1) {
-          console.warn("[Torch] Isolated track.applyConstraints failed:", e1);
-        }
-
-        if (isolatedSuccess) {
-          this.isTorchOn = targetTorch;
-          this.hasTorch = true;
-          this.showToast(
-            this.isTorchOn ? "🔦 Φακός: Ενεργός" : "💡 Φακός: Ανενεργός",
-            "info",
-            2000
-          );
-          this.refocusTimers.push(
-            setTimeout(() => { if (this.isScanning) this.triggerActiveRefocus(); }, 120)
-          );
-        } else {
-          // Revert state
-          this.isTorchOn = !targetTorch;
-          this.showToast(
-            this.lang === "el" 
-              ? "⚠️ Ο φακός δεν υποστηρίζεται σε αυτή την κάμερα." 
-              : "⚠️ Torch not supported on this camera.",
-            "error",
-            3000
-          );
-        }
+        this.isTorchOn = !targetTorch;
+        this.showToast(
+          this.lang === "el"
+            ? "⚠️ Ο φακός δεν υποστηρίζεται σε αυτή την κάμερα."
+            : "⚠️ Torch not supported on this camera.",
+          "error",
+          2800
+        );
       }
     },
 
-    // Pinch-to-Zoom Gesture Handlers
     handleTouchStart(e) {
       if (!this.isScanning) return;
       if (e.touches.length === 2) {
@@ -1692,28 +1466,62 @@ export default {
       }
     },
 
-    // Tap-to-Focus Handler (Locks camera focus on tapped point & triggers AF sweep)
     async handleViewportClick(e) {
       if (!this.isScanning) return;
       const rect = this.$refs.viewportBox.getBoundingClientRect();
       const x = e.clientX - rect.left;
       const y = e.clientY - rect.top;
 
-      this.focusIndicator = { show: true, x, y };
+      this.focusIndicator = { show: true, x, y, timer: null };
       if (this.focusIndicator.timer) clearTimeout(this.focusIndicator.timer);
       this.focusIndicator.timer = setTimeout(() => {
         this.focusIndicator.show = false;
       }, 1000);
 
-      // Re-trigger hardware AF sweep & continuous focus lock
       await this.triggerActiveRefocus();
     },
 
-    // File / Gallery Upload Scan Handler
     triggerFileInput() {
       if (this.$refs.fileInput) {
         this.$refs.fileInput.click();
       }
+    },
+
+    async decodeQrFromImageElement(img) {
+      const canvas = document.createElement("canvas");
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      const maxSide = Math.max(img.width, img.height);
+      const candidateCaps = maxSide > 1800 ? [1600, Math.min(maxSide, 3000)] : [maxSide];
+
+      for (let i = 0; i < candidateCaps.length; i++) {
+        const cap = candidateCaps[i];
+        const scale = Math.min(1, cap / maxSide);
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        canvas.width = w;
+        canvas.height = h;
+        ctx.drawImage(img, 0, 0, w, h);
+
+        const imgData = ctx.getImageData(0, 0, w, h);
+        const wasmResults = await readBarcodesFromImageData(imgData, ZXING_QR_OPTIONS);
+        if (wasmResults && wasmResults.length > 0 && wasmResults[0].text) {
+          return wasmResults[0].text;
+        }
+
+        if (!this.nativeBarcodeDetector) {
+          await this.initNativeQrDetector();
+        }
+        if (this.nativeBarcodeDetector) {
+          try {
+            const nativeResults = await this.nativeBarcodeDetector.detect(canvas);
+            if (nativeResults && nativeResults.length > 0 && nativeResults[0].rawValue) {
+              return nativeResults[0].rawValue;
+            }
+          } catch (_) {}
+        }
+      }
+
+      return null;
     },
 
     async handleFileUpload(event) {
@@ -1721,67 +1529,36 @@ export default {
       if (!file) return;
 
       this.errorMessage = "";
+      const objectUrl = URL.createObjectURL(file);
       try {
-        // Step 1: Load image to canvas and decode via modern C++ WebAssembly
         const img = new Image();
-        const objectUrl = URL.createObjectURL(file);
-        try {
-          img.src = objectUrl;
-          await new Promise((resolve, reject) => {
-            img.onload = resolve;
-            img.onerror = reject;
-          });
+        img.src = objectUrl;
+        await new Promise((resolve, reject) => {
+          img.onload = resolve;
+          img.onerror = reject;
+        });
 
-          const canvas = document.createElement("canvas");
-          canvas.width = img.width;
-          canvas.height = img.height;
-          const ctx = canvas.getContext("2d", { willReadFrequently: true });
-          ctx.drawImage(img, 0, 0);
-
-          const imgData = ctx.getImageData(0, 0, img.width, img.height);
-          const wasmResults = await readBarcodesFromImageData(imgData, {
-            formats: this.zxingFormats,
-            tryHarder: true,
-            tryRotate: true,
-            tryInvert: true,
-            tryDownscale: true
-          });
-
-          if (wasmResults && wasmResults.length > 0) {
-            const match = wasmResults[0];
-            this.handleScanSuccess(
-              match.text,
-              { result: { format: { formatName: (match.format || "QR_CODE").toUpperCase() } } },
-              { bypassCooldown: true, bypassConsensus: true }
-            );
-            return;
-          }
-
-          // Step 2: Optional native BarcodeDetector fallback on the uploaded canvas
-          if (!this.nativeBarcodeDetector) {
-            await this.checkNativeBarcodeDetector();
-          }
-          if (this.nativeBarcodeDetector) {
-            const nativeResults = await this.nativeBarcodeDetector.detect(canvas);
-            if (nativeResults && nativeResults.length > 0) {
-              this.handleScanSuccess(
-                nativeResults[0].rawValue,
-                { result: { format: { formatName: (nativeResults[0].format || "QR_CODE").toUpperCase() } } },
-                { bypassCooldown: true, bypassConsensus: true }
-              );
-              return;
-            }
-          }
-        } finally {
-          URL.revokeObjectURL(objectUrl);
+        const qrText = await this.decodeQrFromImageElement(img);
+        if (qrText) {
+          this.handleScanSuccess(
+            qrText,
+            { format: "QR_CODE" },
+            { source: "file", bypassCooldown: true }
+          );
+          return;
         }
 
-        throw new Error("No barcode detected");
-      } catch (err) {
-        this.errorMessage = this.lang === 'el' 
-          ? "Δεν βρέθηκε αναγνωρίσιμο QR ή Barcode στην εικόνα." 
-          : "Could not detect a valid QR or Barcode in this image.";
+        const msg = this.lang === "el"
+          ? "Δεν εντοπίστηκε έγκυρος κωδικός QR στην εικόνα."
+          : "Could not detect a valid QR code in this image.";
+        this.emitError({ name: "QrNotFoundError", message: msg }, msg);
+      } catch (_) {
+        const msg = this.lang === "el"
+          ? "Αποτυχία ανάγνωσης του αρχείου εικόνας."
+          : "Failed to decode the selected image file.";
+        this.emitError({ name: "ImageDecodeError", message: msg }, msg);
       } finally {
+        URL.revokeObjectURL(objectUrl);
         event.target.value = "";
       }
     },
@@ -1803,21 +1580,22 @@ export default {
         gain.connect(this.audioCtx.destination);
         osc.start();
         osc.stop(this.audioCtx.currentTime + 0.12);
-      } catch (e) { }
+      } catch (_) {}
     },
 
     formatErrorMessage(err) {
       if (typeof err === "string") return err;
-      if (err.name === "NotAllowedError" || err.message?.includes("Permission")) {
-        return this.lang === 'el' 
-          ? "Η πρόσβαση στην κάμερα απορρίφθηκε. Παρακαλούμε επιτρέψτε την κάμερα στις ρυθμίσεις του browser."
+      if (!err) return "Failed to start camera.";
+      if (err.name === "NotAllowedError" || (err.message && err.message.includes("Permission"))) {
+        return this.lang === "el"
+          ? "Η πρόσβαση στην κάμερα απορρίφθηκε. Επιτρέψτε την κάμερα στις ρυθμίσεις του browser."
           : "Camera permission denied. Please allow camera access in browser settings.";
       }
       if (err.name === "NotFoundError") {
-        return this.lang === 'el' ? "Δεν βρέθηκε κάμερα στη συσκευή." : "No camera found on this device.";
+        return this.lang === "el" ? "Δεν βρέθηκε κάμερα στη συσκευή." : "No camera found on this device.";
       }
       if (err.name === "NotReadableError") {
-        return this.lang === 'el' ? "Η κάμερα χρησιμοποιείται ήδη από άλλη εφαρμογή." : "Camera is already in use by another app.";
+        return this.lang === "el" ? "Η κάμερα χρησιμοποιείται ήδη από άλλη εφαρμογή." : "Camera is already in use by another app.";
       }
       return err.message || "Failed to start camera.";
     }
@@ -1826,6 +1604,11 @@ export default {
 </script>
 
 <style scoped>
+.scanner-wrapper,
+.scanner-wrapper * {
+  box-sizing: border-box;
+}
+
 .scanner-wrapper {
   display: flex;
   flex-direction: column;
@@ -1835,95 +1618,8 @@ export default {
   margin: 0 auto;
 }
 
-.scanner-top-bar {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  width: 100%;
-  margin-bottom: 12px;
-  gap: 6px;
-  box-sizing: border-box;
-}
-
 .hidden-file-input {
   display: none;
-}
-
-.top-btn {
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  color: #cbd5e1;
-  padding: 8px 4px;
-  border-radius: 10px;
-  font-size: 0.75rem;
-  font-weight: 600;
-  cursor: pointer;
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  min-width: 0;
-  transition: all 0.2s;
-  box-sizing: border-box;
-}
-
-.top-btn .btn-icon {
-  font-size: 0.95rem;
-  flex-shrink: 0;
-}
-
-.top-btn .btn-label {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.top-btn.btn-dim {
-  opacity: 0.7;
-}
-
-.top-btn:hover, .top-btn.active {
-  background: rgba(59, 130, 246, 0.15);
-  border-color: #3b82f6;
-  color: #38bdf8;
-}
-
-.macro-top-btn.active {
-  background: rgba(16, 185, 129, 0.2);
-  border-color: #10b981;
-  color: #34d399;
-  box-shadow: 0 0 12px rgba(16, 185, 129, 0.35);
-}
-
-.macro-badge-mini {
-  background: #10b981;
-  color: #064e3b;
-  font-size: 0.6rem;
-  font-weight: 800;
-  padding: 1px 4px;
-  border-radius: 3px;
-  margin-left: 2px;
-}
-
-.torch-top-btn.active {
-  background: rgba(245, 158, 11, 0.25);
-  border-color: #f59e0b;
-  color: #fbbf24;
-  box-shadow: 0 0 14px rgba(245, 158, 11, 0.5);
-}
-
-@media (max-width: 380px) {
-  .scanner-top-bar {
-    gap: 4px;
-  }
-  .top-btn {
-    padding: 7px 2px;
-    font-size: 0.7rem;
-    gap: 2px;
-  }
-  .top-btn .btn-icon {
-    font-size: 0.85rem;
-  }
 }
 
 .settings-panel {
@@ -1945,6 +1641,7 @@ export default {
 }
 
 .engine-pill {
+  display: inline-block;
   font-size: 0.76rem;
   font-weight: 700;
   color: #94a3b8;
@@ -1979,12 +1676,6 @@ export default {
   align-items: center;
 }
 
-.macro-sub-settings {
-  margin-top: 10px;
-  padding-top: 8px;
-  border-top: 1px dashed rgba(16, 185, 129, 0.2);
-}
-
 .panel-header {
   display: flex;
   justify-content: space-between;
@@ -1996,6 +1687,7 @@ export default {
   font-size: 0.92rem;
   color: #38bdf8;
   font-weight: 700;
+  margin: 0;
 }
 
 .btn-close {
@@ -2055,7 +1747,8 @@ export default {
 .setting-group small {
   font-size: 0.72rem;
   color: #64748b;
-  line-height: 1.3;
+  line-height: 1.35;
+  margin-top: 4px;
 }
 
 .toggles-row {
@@ -2085,7 +1778,7 @@ export default {
   display: flex;
   align-items: center;
   justify-content: center;
-  touch-action: pan-y; /* Allows vertical touch scroll on mobile */
+  touch-action: pan-y;
   transition: box-shadow 0.3s ease;
 }
 
@@ -2219,7 +1912,6 @@ export default {
 .bottom-left { bottom: 0; left: 0; border-width: 0 0 4px 4px; border-bottom-left-radius: 10px; }
 .bottom-right { bottom: 0; right: 0; border-width: 0 4px 4px 0; border-bottom-right-radius: 10px; }
 
-/* Macro Mode Center Target Crosshair */
 .macro-crosshair {
   position: absolute;
   top: 50%;
@@ -2254,7 +1946,6 @@ export default {
   border-radius: 4px;
 }
 
-/* Animated Laser Beam (fast sweep across center, smooth deceleration at ends) */
 .laser-beam {
   position: absolute;
   left: 4%;
@@ -2279,10 +1970,12 @@ export default {
   100% { top: 92%; opacity: 0.25; }
 }
 
-/* Flash on Scan */
 .scan-flash-overlay {
   position: absolute;
-  top: 0; left: 0; width: 100%; height: 100%;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
   background: rgba(34, 197, 94, 0.35);
   z-index: 25;
   animation: flashFade 0.25s ease-out forwards;
@@ -2293,7 +1986,6 @@ export default {
   to { opacity: 0; }
 }
 
-/* Floating Overlays */
 .floating-overlay-controls {
   position: absolute;
   top: 12px;
@@ -2327,25 +2019,12 @@ export default {
   box-shadow: 0 0 16px rgba(52, 211, 153, 0.7);
 }
 
-.flip-btn.active {
-  background: #6366f1;
-  border-color: #818cf8;
-  box-shadow: 0 0 16px rgba(99, 102, 241, 0.7);
-}
-
-.contrast-btn.active {
-  background: #d97706;
-  border-color: #f59e0b;
-  box-shadow: 0 0 16px rgba(245, 158, 11, 0.7);
-}
-
 .torch-btn.active {
   background: #f59e0b;
   border-color: #fbbf24;
   box-shadow: 0 0 16px rgba(245, 158, 11, 0.7);
 }
 
-/* Floating Zoom Bar */
 .floating-zoom-bar {
   position: absolute;
   bottom: 12px;
@@ -2377,54 +2056,6 @@ export default {
   box-shadow: 0 0 8px rgba(59, 130, 246, 0.6);
 }
 
-.zoom-pill.macro-pill.active {
-  background: #10b981 !important;
-  color: white !important;
-  box-shadow: 0 0 8px rgba(16, 185, 129, 0.7) !important;
-}
-
-/* Macro Guidance Chip */
-.macro-guidance-chip {
-  width: 100%;
-  margin-top: 10px;
-  background: rgba(6, 78, 59, 0.7);
-  border: 1px solid rgba(52, 211, 153, 0.4);
-  color: #d1fae5;
-  padding: 8px 12px;
-  border-radius: 10px;
-  font-size: 0.78rem;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  line-height: 1.35;
-}
-
-/* Torch Guidance Chip */
-.torch-guidance-chip {
-  width: 100%;
-  margin-top: 10px;
-  background: rgba(120, 53, 15, 0.75);
-  border: 1px solid rgba(245, 158, 11, 0.45);
-  color: #fef3c7;
-  padding: 8px 12px;
-  border-radius: 10px;
-  font-size: 0.78rem;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  line-height: 1.35;
-}
-
-.chip-dismiss {
-  background: none;
-  border: none;
-  color: #6ee7b7;
-  cursor: pointer;
-  font-size: 0.85rem;
-}
-
 /* Idle State */
 .idle-placeholder {
   display: flex;
@@ -2435,22 +2066,25 @@ export default {
   text-align: center;
   padding: 24px;
   position: absolute;
-  top: 0; left: 0; width: 100%; height: 100%;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
   z-index: 5;
 }
 
 .idle-icon-wrapper {
   position: relative;
-  width: 80px;
-  height: 80px;
+  width: 76px;
+  height: 76px;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: 12px;
+  margin-bottom: 10px;
 }
 
 .idle-icon {
-  font-size: 2.8rem;
+  font-size: 2.6rem;
   z-index: 2;
 }
 
@@ -2469,9 +2103,10 @@ export default {
 }
 
 .idle-text {
-  font-size: 1.05rem;
+  font-size: 1.02rem;
   font-weight: 600;
   color: #cbd5e1;
+  margin: 0;
 }
 
 .idle-sub {
@@ -2524,13 +2159,6 @@ export default {
   font-weight: 700;
 }
 
-.flipped-badge {
-  color: #818cf8;
-  background: rgba(99, 102, 241, 0.15);
-  border: 1px solid rgba(99, 102, 241, 0.35);
-  font-weight: 700;
-}
-
 .contrast-badge {
   color: #fbbf24;
   background: rgba(245, 158, 11, 0.15);
@@ -2578,7 +2206,7 @@ export default {
   font-size: 0.9rem;
 }
 
-/* Action Button & Paused Overlay */
+/* Action Bar & Paused Overlay */
 .action-bar {
   width: 100%;
 }
@@ -2625,8 +2253,8 @@ export default {
 
 .mobicam-btn {
   width: 100%;
-  padding: 14px;
-  font-size: 1rem;
+  padding: 13px 14px;
+  font-size: 0.98rem;
   font-weight: 700;
   border-radius: 12px;
   border: none;
@@ -2636,7 +2264,33 @@ export default {
   justify-content: center;
   gap: 8px;
   transition: all 0.2s ease;
-  box-sizing: border-box;
+}
+
+.mobicam-btn-grow {
+  flex: 1;
+  width: auto;
+}
+
+.mobicam-btn-icon {
+  flex: 0 0 auto;
+  width: 48px;
+  padding: 0;
+  border-radius: 12px;
+  background: #1e293b;
+  border: 1px solid #334155;
+  color: #f8fafc;
+  font-size: 1.15rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+}
+
+.mobicam-btn-icon:hover,
+.mobicam-btn-icon.active {
+  background: rgba(59, 130, 246, 0.2);
+  border-color: #3b82f6;
 }
 
 .mobicam-btn-primary {
@@ -2656,7 +2310,6 @@ export default {
 
 .mobicam-btn-danger:active { transform: scale(0.98); }
 
-/* Camera Selector Dropdown & Capabilities */
 .camera-select-dropdown {
   width: 100%;
   padding: 8px 12px;
@@ -2695,10 +2348,9 @@ export default {
 .cap-tag.cap-no {
   color: #f87171;
   background: rgba(239, 68, 68, 0.1);
-  border-color: rgba(239, 68, 68, 0.25);
+  border: 1px solid rgba(239, 68, 68, 0.25);
 }
 
-/* Scanner On-Screen Toast Messages */
 .scanner-toast {
   position: absolute;
   top: 14px;

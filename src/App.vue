@@ -1,254 +1,136 @@
 <template>
   <div class="app-container">
-    <!-- Header -->
     <header class="app-header">
       <div class="brand">
-        <span class="logo-icon">📱</span>
+        <span class="logo-icon">📷</span>
         <div>
-          <h1>MobiCam Scanner <span class="version-tag">v3.6 (Anti-Blur Torch & Active AF Lock)</span></h1>
+          <h1>MobiCam <span class="version-tag">v4.0 QR</span></h1>
           <span class="subtitle">{{ t('appSubtitle') }}</span>
         </div>
       </div>
       <div class="header-actions">
-        <!-- Language Switcher -->
-        <button @click="toggleLanguage" class="btn-lang" :title="t('switchLang')">
+        <button type="button" @click="toggleLanguage" class="btn-lang" :title="t('switchLang')">
           {{ currentLang === 'el' ? '🇬🇷 EL' : '🇬🇧 EN' }}
         </button>
 
         <div class="header-badges">
-          <div class="unique-badge" v-if="uniqueCount > 0" :title="t('uniqueCodes')">
-            🧬 {{ uniqueCount }} {{ t('unique') }}
+          <div class="unique-badge" v-if="uniqueCount > 0">
+            🔗 {{ uniqueCount }} {{ t('unique') }}
           </div>
           <div class="status-badge" :class="{ live: isScannerActive }">
             <span class="dot"></span>
-            {{ isScannerActive ? "LIVE" : "STANDBY" }}
+            {{ isScannerActive ? 'LIVE' : 'STANDBY' }}
           </div>
         </div>
       </div>
     </header>
 
-    <!-- Main Content -->
     <main class="main-content">
-      <!-- Scanner Component Section -->
       <section class="card scanner-card">
-        <BarcodeScanner 
+        <QrScanner
           ref="scanner"
           :autoStart="false"
+          :urlOnly="true"
           :soundOnScan="true"
           :vibrateOnScan="true"
+          :showAdvanced="true"
           :lang="currentLang"
-          @scan="onBarcodeDetected"
+          @scan="onQrDetected"
           @status-change="isScannerActive = $event"
         />
       </section>
 
-      <!-- Latest Scan Result Hero Box -->
       <section v-if="latestScan" class="card result-card">
         <div class="card-header">
           <div class="result-type-badge">
-            <span class="type-icon">{{ getTypeIcon(latestScan.parsed.type) }}</span>
-            <span class="card-title">{{ latestScan.parsed.title || t('latestScan') }}</span>
+            <span>{{ latestScan.isUrl ? '🔗' : '📄' }}</span>
+            <span class="card-title">{{ latestScan.isUrl ? t('scannedUrl') : t('scannedQr') }}</span>
           </div>
-          <span class="format-tag">{{ latestScan.formatName }}</span>
+          <span class="format-tag">QR</span>
         </div>
 
-        <!-- Dynamic Parsed Content View -->
         <div class="parsed-content-area">
-          <!-- 1. WiFi QR Code -->
-          <div v-if="latestScan.parsed.type === 'wifi'" class="wifi-box">
-            <div class="wifi-field">
-              <span class="label">SSID (Network):</span>
-              <strong class="value">{{ latestScan.parsed.ssid }}</strong>
-            </div>
-            <div v-if="latestScan.parsed.password" class="wifi-field">
-              <span class="label">Password:</span>
-              <code class="value-code">{{ latestScan.parsed.password }}</code>
-            </div>
-            <div class="wifi-field">
-              <span class="label">Security:</span>
-              <span class="value-sub">{{ latestScan.parsed.security }}</span>
-            </div>
-          </div>
-
-          <!-- 2. vCard Contact -->
-          <div v-else-if="latestScan.parsed.type === 'vcard'" class="vcard-box">
-            <div class="vcard-name">👤 {{ latestScan.parsed.name }}</div>
-            <div v-if="latestScan.parsed.org" class="vcard-field">🏢 {{ latestScan.parsed.org }}</div>
-            <div v-if="latestScan.parsed.phone" class="vcard-field">📞 {{ latestScan.parsed.phone }}</div>
-            <div v-if="latestScan.parsed.email" class="vcard-field">✉️ {{ latestScan.parsed.email }}</div>
-          </div>
-
-          <!-- 3. Product Barcode -->
-          <div v-else-if="latestScan.parsed.type === 'product'" class="product-box">
-            <div class="product-code">🏷️ {{ latestScan.parsed.code }}</div>
-            <span class="product-hint">{{ t('productBarcodeDesc') }}</span>
-          </div>
-
-          <!-- 4. AADE Digital Delivery Note -->
-          <div v-else-if="latestScan.parsed.type === 'aade_delivery'" class="wifi-box">
-            <div class="wifi-field">
+          <div v-if="latestScan.parsedUrl" class="url-meta-box">
+            <div class="url-field">
               <span class="label">Host:</span>
-              <strong class="value">{{ latestScan.parsed.hostname }}</strong>
+              <strong class="value">{{ latestScan.parsedUrl.hostname }}</strong>
             </div>
-            <div v-if="latestScan.parsed.mark" class="wifi-field">
-              <span class="label">MARK:</span>
-              <code class="value-code">{{ latestScan.parsed.mark }}</code>
+            <div v-if="latestScan.parsedUrl.pathname && latestScan.parsedUrl.pathname !== '/'" class="url-field">
+              <span class="label">Path:</span>
+              <code class="value-code">{{ latestScan.parsedUrl.pathname }}</code>
             </div>
-            <div v-if="latestScan.parsed.groupId" class="wifi-field">
-              <span class="label">Group ID:</span>
-              <code class="value-code">{{ latestScan.parsed.groupId }}</code>
+            <div
+              v-for="(val, key) in latestScan.parsedUrl.query"
+              :key="key"
+              class="url-field"
+            >
+              <span class="label">?{{ key }}:</span>
+              <code class="value-code">{{ val }}</code>
             </div>
           </div>
 
-          <!-- Default: Raw Payload Code Box -->
           <div class="payload-box">
-            <code>{{ latestScan.text }}</code>
+            <code>{{ latestScan.url || latestScan.text }}</code>
           </div>
         </div>
 
-        <!-- Action Buttons depending on type -->
         <div class="result-actions">
-          <!-- Copy Button -->
-          <button @click="copyToClipboard(latestScan.text)" class="btn-sm btn-outline">
-            📋 {{ copied ? t('copied') : t('copyText') }}
+          <button type="button" @click="copyToClipboard(latestScan.url || latestScan.text)" class="btn-sm btn-outline">
+            📋 {{ copied ? t('copied') : t('copyUrl') }}
           </button>
 
-          <!-- WiFi Copy Password Button -->
-          <button 
-            v-if="latestScan.parsed.type === 'wifi' && latestScan.parsed.password"
-            @click="copyToClipboard(latestScan.parsed.password, t('copiedWifiPass'))"
-            class="btn-sm btn-action btn-wifi"
-          >
-            🔑 {{ t('copyWifiPass') }}
-          </button>
-
-          <!-- Open Web Link / AADE Delivery Note -->
-          <a 
-            v-if="latestScan.parsed.type === 'url' || latestScan.parsed.type === 'aade_delivery'" 
-            :href="latestScan.parsed.url" 
-            target="_blank" 
+          <a
+            v-if="latestScan.isUrl"
+            :href="latestScan.url"
+            target="_blank"
             rel="noopener noreferrer"
             class="btn-sm btn-action"
           >
             🔗 {{ t('openLink') }}
           </a>
-
-          <!-- Call Phone -->
-          <a 
-            v-if="latestScan.parsed.type === 'tel'" 
-            :href="latestScan.parsed.actionUrl" 
-            class="btn-sm btn-action btn-phone"
-          >
-            📞 {{ t('callNumber') }}
-          </a>
-
-          <!-- Send Email -->
-          <a 
-            v-if="latestScan.parsed.type === 'email'" 
-            :href="latestScan.parsed.actionUrl" 
-            class="btn-sm btn-action btn-email"
-          >
-            ✉️ {{ t('sendEmail') }}
-          </a>
-
-          <!-- Open Maps -->
-          <a 
-            v-if="latestScan.parsed.type === 'geo'" 
-            :href="latestScan.parsed.mapsUrl" 
-            target="_blank" 
-            rel="noopener noreferrer"
-            class="btn-sm btn-action btn-maps"
-          >
-            🗺️ {{ t('openMaps') }}
-          </a>
-
-          <!-- Search Product on Google -->
-          <a 
-            v-if="latestScan.parsed.type === 'product'" 
-            :href="latestScan.parsed.searchUrl" 
-            target="_blank" 
-            rel="noopener noreferrer"
-            class="btn-sm btn-action btn-product"
-          >
-            🔍 Google
-          </a>
-
-          <!-- Search Food / Specs -->
-          <a 
-            v-if="latestScan.parsed.type === 'product'" 
-            :href="latestScan.parsed.openFoodFactsUrl" 
-            target="_blank" 
-            rel="noopener noreferrer"
-            class="btn-sm btn-outline"
-          >
-            🍎 OpenFoodFacts
-          </a>
-
-          <!-- Download Contact VCF -->
-          <button 
-            v-if="latestScan.parsed.type === 'vcard'" 
-            @click="downloadVcf(latestScan)" 
-            class="btn-sm btn-action"
-          >
-            💾 {{ t('saveContact') }}
-          </button>
         </div>
       </section>
 
-      <!-- Scan History Section -->
       <section v-if="scans.length > 0" class="card history-card">
         <div class="card-header">
-          <div class="history-title-wrap">
-            <span class="card-title">📜 {{ t('history') }} ({{ filteredScans.length }})</span>
-          </div>
-
-          <!-- History Export & Action Buttons -->
+          <span class="card-title">📜 {{ t('history') }} ({{ filteredScans.length }})</span>
           <div class="history-controls">
-            <button @click="exportCSV" class="btn-xs btn-outline" :title="t('exportCSV')">
-              📊 CSV
-            </button>
-            <button @click="exportJSON" class="btn-xs btn-outline" :title="t('exportJSON')">
-              🗄️ JSON
-            </button>
-            <button @click="clearHistory" class="btn-xs btn-danger-link">
-              🗑️ {{ t('clear') }}
-            </button>
+            <button type="button" @click="exportCSV" class="btn-xs btn-outline">📊 CSV</button>
+            <button type="button" @click="exportJSON" class="btn-xs btn-outline">🗄️ JSON</button>
+            <button type="button" @click="clearHistory" class="btn-xs btn-danger-link">🗑️ {{ t('clear') }}</button>
           </div>
         </div>
 
-        <!-- History Search Bar -->
         <div class="history-search-bar">
           <span class="search-icon">🔎</span>
-          <input 
-            type="text" 
-            v-model="searchQuery" 
-            :placeholder="t('searchPlaceholder')" 
-            class="search-input" 
+          <input
+            type="text"
+            v-model="searchQuery"
+            :placeholder="t('searchPlaceholder')"
+            class="search-input"
           />
-          <button v-if="searchQuery" @click="searchQuery = ''" class="btn-clear-search">✕</button>
+          <button v-if="searchQuery" type="button" @click="searchQuery = ''" class="btn-clear-search">✕</button>
         </div>
 
-        <!-- History Items List -->
         <ul class="history-list">
           <li v-for="(item, index) in filteredScans" :key="item.time + '-' + index" class="history-item">
             <div class="history-meta">
               <div class="meta-left">
-                <span class="type-pill">{{ getTypeIcon(item.parsed?.type) }} {{ item.parsed?.type || 'code' }}</span>
-                <span class="format-badge">{{ item.formatName }}</span>
+                <span class="type-pill">{{ item.parsedUrl ? item.parsedUrl.hostname : 'QR' }}</span>
+                <span class="source-badge">{{ item.source }}</span>
               </div>
               <div class="meta-right">
                 <span class="time">{{ item.timeFormatted }}</span>
-                <button @click="copyToClipboard(item.text)" class="btn-icon" :title="t('copy')">📋</button>
-                <button @click="removeScan(item)" class="btn-icon delete-icon" :title="t('delete')">✕</button>
+                <button type="button" @click="copyToClipboard(item.url || item.text)" class="btn-icon" :title="t('copyUrl')">📋</button>
+                <button type="button" @click="removeScan(item)" class="btn-icon delete-icon" :title="t('delete')">✕</button>
               </div>
             </div>
-            <div class="history-text" @click="copyToClipboard(item.text)">{{ item.text }}</div>
+            <div class="history-text" @click="copyToClipboard(item.url || item.text)">{{ item.url || item.text }}</div>
           </li>
         </ul>
       </section>
     </main>
 
-    <!-- Global Toast Notification -->
     <transition name="toast">
       <div v-if="toastMessage" class="app-toast">
         {{ toastMessage }}
@@ -258,63 +140,42 @@
 </template>
 
 <script>
-import BarcodeScanner from "./components/BarcodeScanner.vue";
-import { parseScanResult } from "./utils/parser.js";
+import { QrScanner } from "./index.js";
 import { exportToCSV, exportToJSON } from "./utils/export.js";
 
-const STORAGE_KEY = "mobicam_scan_history_v1";
+const STORAGE_KEY = "mobicam_qr_history_v4";
 const LANG_KEY = "mobicam_lang_pref";
 
 const translations = {
   el: {
-    appSubtitle: "Υπερ-ταχύς Αναγνώστης QR & Barcode Κάμερας",
-    switchLang: "Αλλαγή σε Αγγλικά",
+    appSubtitle: "Αναγνώστης QR Συνδέσμων Εγγράφων",
+    switchLang: "Switch to English",
     unique: "Μοναδικά",
-    uniqueCodes: "Συνολικά μοναδικά διαβασμένα",
-    latestScan: "Τελευταίο Αποτέλεσμα",
-    copyText: "Αντιγραφή",
+    scannedUrl: "Σαρωμένος Σύνδεσμος QR",
+    scannedQr: "Σαρωμένο QR",
+    copyUrl: "Αντιγραφή",
     copied: "Αντιγράφηκε!",
-    openLink: "Άνοιγμα Συνδέσμου",
-    callNumber: "Κλήση",
-    sendEmail: "Αποστολή Email",
-    openMaps: "Χάρτες",
-    copyWifiPass: "Κωδικός WiFi",
-    copiedWifiPass: "Ο κωδικός WiFi αντιγράφηκε!",
-    saveContact: "Αποθήκευση Επαφής (.vcf)",
-    productBarcodeDesc: "Αναγνωρίστηκε εμπορικό barcode προϊόντος.",
-    history: "Ιστορικό Σαρώσεων",
+    openLink: "Άνοιγμα URL",
+    history: "Ιστορικό QR",
     clear: "Καθαρισμός",
-    exportCSV: "Εξαγωγή σε CSV",
-    exportJSON: "Εξαγωγή σε JSON",
-    searchPlaceholder: "Αναζήτηση στο ιστορικό...",
+    searchPlaceholder: "Φιλτράρισμα ιστορικού...",
     delete: "Διαγραφή",
-    copy: "Αντιγραφή",
     csvExportSuccess: "Το αρχείο CSV δημιουργήθηκε!",
     jsonExportSuccess: "Το αρχείο JSON δημιουργήθηκε!"
   },
   en: {
-    appSubtitle: "High-Speed Camera QR & Barcode Reader",
-    switchLang: "Switch to Greek",
+    appSubtitle: "Document QR URL Camera Scanner",
+    switchLang: "Αλλαγή σε Ελληνικά",
     unique: "Unique",
-    uniqueCodes: "Total unique codes scanned",
-    latestScan: "Latest Detected Code",
-    copyText: "Copy Text",
+    scannedUrl: "Scanned QR URL",
+    scannedQr: "Scanned QR",
+    copyUrl: "Copy",
     copied: "Copied!",
-    openLink: "Open Link",
-    callNumber: "Call",
-    sendEmail: "Send Email",
-    openMaps: "Maps",
-    copyWifiPass: "WiFi Pass",
-    copiedWifiPass: "WiFi password copied!",
-    saveContact: "Save Contact (.vcf)",
-    productBarcodeDesc: "Commercial product barcode recognized.",
-    history: "Scan History",
+    openLink: "Open URL",
+    history: "QR History",
     clear: "Clear",
-    exportCSV: "Export CSV",
-    exportJSON: "Export JSON",
     searchPlaceholder: "Filter history...",
     delete: "Delete",
-    copy: "Copy",
     csvExportSuccess: "CSV file generated!",
     jsonExportSuccess: "JSON file generated!"
   }
@@ -323,7 +184,7 @@ const translations = {
 export default {
   name: "App",
   components: {
-    BarcodeScanner
+    QrScanner
   },
   data() {
     return {
@@ -339,16 +200,14 @@ export default {
   },
   computed: {
     uniqueCount() {
-      const uniqueTexts = new Set(this.scans.map(s => s.text));
-      return uniqueTexts.size;
+      return new Set(this.scans.map(s => s.url || s.text)).size;
     },
     filteredScans() {
       if (!this.searchQuery.trim()) return this.scans;
       const q = this.searchQuery.toLowerCase();
-      return this.scans.filter(s => 
+      return this.scans.filter(s =>
         (s.text && s.text.toLowerCase().includes(q)) ||
-        (s.formatName && s.formatName.toLowerCase().includes(q)) ||
-        (s.parsed?.type && s.parsed.type.toLowerCase().includes(q))
+        (s.parsedUrl && s.parsedUrl.hostname && s.parsedUrl.hostname.toLowerCase().includes(q))
       );
     }
   },
@@ -359,12 +218,10 @@ export default {
     t(key) {
       return (translations[this.currentLang] && translations[this.currentLang][key]) || key;
     },
-
     toggleLanguage() {
       this.currentLang = this.currentLang === "el" ? "en" : "el";
       localStorage.setItem(LANG_KEY, this.currentLang);
     },
-
     showToast(msg) {
       this.toastMessage = msg;
       if (this.toastTimer) clearTimeout(this.toastTimer);
@@ -372,7 +229,6 @@ export default {
         this.toastMessage = "";
       }, 2200);
     },
-
     loadHistoryFromStorage() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
@@ -385,106 +241,53 @@ export default {
             }
           }
         }
-      } catch (e) {
-        console.warn("Could not read scan history from localStorage", e);
-      }
+      } catch (_) {}
     },
-
     saveHistoryToStorage() {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(this.scans));
-      } catch (e) {
-        console.warn("Could not save history to localStorage", e);
-      }
+      } catch (_) {}
     },
-
-    getTypeIcon(type) {
-      switch (type) {
-        case 'wifi': return '📶';
-        case 'vcard': return '👤';
-        case 'url': return '🔗';
-        case 'email': return '✉️';
-        case 'tel': return '📞';
-        case 'sms': return '💬';
-        case 'geo': return '🗺️';
-        case 'product': return '🏷️';
-        case 'aade_delivery': return '🚚';
-        default: return '📄';
-      }
-    },
-
-    onBarcodeDetected(payload) {
-      // Throttle exact duplicates within 1.2 seconds
+    onQrDetected(payload) {
       if (this.latestScan && this.latestScan.text === payload.text && (Date.now() - this.latestScan.time) < 1200) {
         return;
       }
 
-      let formatName = "QR_CODE";
-      if (payload.result) {
-        if (payload.result.result?.format?.formatName) {
-          formatName = payload.result.result.format.formatName;
-        } else if (payload.result.format) {
-          formatName = typeof payload.result.format === "string" ? payload.result.format : "Barcode";
-        }
-      }
-
-      const parsedData = parseScanResult(payload.text, formatName);
-
       const scanEntry = {
+        url: payload.url,
         text: payload.text,
-        formatName: formatName,
-        parsed: parsedData,
+        isUrl: payload.isUrl,
+        parsedUrl: payload.parsedUrl,
+        source: payload.source || "camera",
         time: Date.now(),
         timeFormatted: new Date().toLocaleTimeString()
       };
 
       this.latestScan = scanEntry;
       this.scans.unshift(scanEntry);
-
       if (this.scans.length > 100) {
         this.scans.pop();
       }
-
       this.saveHistoryToStorage();
     },
-
-    async copyToClipboard(text, customToast) {
+    async copyToClipboard(text) {
       try {
         await navigator.clipboard.writeText(text);
         this.copied = true;
-        this.showToast(customToast || this.t('copied'));
+        this.showToast(this.t("copied"));
         setTimeout(() => {
           this.copied = false;
         }, 2000);
-      } catch (err) {
-        console.error("Clipboard copy failed", err);
-      }
+      } catch (_) {}
     },
-
-    downloadVcf(item) {
-      const vcardText = item.parsed.raw || item.text;
-      const blob = new Blob([vcardText], { type: "text/vcard;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `${item.parsed.name || 'contact'}.vcf`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-      this.showToast(this.t('saveContact'));
-    },
-
     exportCSV() {
-      exportToCSV(this.scans, `scans_${new Date().toISOString().slice(0, 10)}.csv`);
-      this.showToast(this.t('csvExportSuccess'));
+      exportToCSV(this.scans, `qr_scans_${new Date().toISOString().slice(0, 10)}.csv`);
+      this.showToast(this.t("csvExportSuccess"));
     },
-
     exportJSON() {
-      exportToJSON(this.scans, `scans_${new Date().toISOString().slice(0, 10)}.json`);
-      this.showToast(this.t('jsonExportSuccess'));
+      exportToJSON(this.scans, `qr_scans_${new Date().toISOString().slice(0, 10)}.json`);
+      this.showToast(this.t("jsonExportSuccess"));
     },
-
     removeScan(item) {
       this.scans = this.scans.filter(s => s !== item);
       if (this.latestScan === item) {
@@ -492,7 +295,6 @@ export default {
       }
       this.saveHistoryToStorage();
     },
-
     clearHistory() {
       this.scans = [];
       this.latestScan = null;
@@ -528,7 +330,7 @@ export default {
 }
 
 .logo-icon {
-  font-size: 2rem;
+  font-size: 1.9rem;
 }
 
 h1 {
@@ -592,9 +394,8 @@ h1 {
   font-weight: 700;
   padding: 3px 8px;
   border-radius: 999px;
-  background: linear-gradient(135deg, #8b5cf6, #d946ef);
+  background: linear-gradient(135deg, #3b82f6, #6366f1);
   color: white;
-  box-shadow: 0 2px 8px rgba(139, 92, 246, 0.4);
 }
 
 .status-badge {
@@ -674,7 +475,6 @@ h1 {
   padding: 3px 8px;
   border-radius: 6px;
   font-weight: 700;
-  text-transform: uppercase;
 }
 
 .result-card {
@@ -689,29 +489,33 @@ h1 {
   margin-bottom: 12px;
 }
 
-/* WiFi Box */
-.wifi-box {
+.url-meta-box {
   background: rgba(59, 130, 246, 0.1);
   border: 1px solid rgba(59, 130, 246, 0.3);
   border-radius: 10px;
-  padding: 12px;
+  padding: 10px 12px;
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
 
-.wifi-field {
+.url-field {
   display: flex;
   justify-content: space-between;
-  font-size: 0.85rem;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.82rem;
 }
 
-.wifi-field .label {
+.url-field .label {
   color: #94a3b8;
+  flex-shrink: 0;
 }
 
-.wifi-field .value {
+.url-field .value {
   color: #38bdf8;
+  word-break: break-all;
+  text-align: right;
 }
 
 .value-code {
@@ -720,51 +524,8 @@ h1 {
   border-radius: 4px;
   color: #4ade80;
   font-family: monospace;
-}
-
-/* vCard Box */
-.vcard-box {
-  background: rgba(168, 85, 247, 0.1);
-  border: 1px solid rgba(168, 85, 247, 0.3);
-  border-radius: 10px;
-  padding: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.vcard-name {
-  font-weight: 700;
-  font-size: 1rem;
-  color: #e2e8f0;
-}
-
-.vcard-field {
-  font-size: 0.85rem;
-  color: #cbd5e1;
-}
-
-/* Product Box */
-.product-box {
-  background: rgba(245, 158, 11, 0.1);
-  border: 1px solid rgba(245, 158, 11, 0.3);
-  border-radius: 10px;
-  padding: 10px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.product-code {
-  font-size: 1.05rem;
-  font-weight: 700;
-  color: #fbbf24;
-  font-family: monospace;
-}
-
-.product-hint {
-  font-size: 0.72rem;
-  color: #94a3b8;
+  word-break: break-all;
+  text-align: right;
 }
 
 .payload-box {
@@ -778,7 +539,7 @@ h1 {
 .payload-box code {
   color: #38bdf8;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 0.88rem;
+  font-size: 0.86rem;
 }
 
 .result-actions {
@@ -812,15 +573,6 @@ h1 {
 .btn-action { background: #10b981; color: white; }
 .btn-action:hover { background: #059669; }
 
-.btn-wifi { background: #6366f1; }
-.btn-wifi:hover { background: #4f46e5; }
-
-.btn-phone { background: #0ea5e9; }
-.btn-email { background: #8b5cf6; }
-.btn-maps { background: #f97316; }
-.btn-product { background: #f59e0b; color: #1e293b; font-weight: 700; }
-
-/* History Section */
 .history-card {
   max-height: 420px;
   display: flex;
@@ -936,12 +688,12 @@ h1 {
   padding: 2px 6px;
   border-radius: 4px;
   font-weight: 600;
-  text-transform: capitalize;
 }
 
-.format-badge {
-  font-size: 0.65rem;
+.source-badge {
+  font-size: 0.62rem;
   color: #94a3b8;
+  text-transform: uppercase;
   font-weight: 600;
 }
 
@@ -976,7 +728,6 @@ h1 {
   cursor: pointer;
 }
 
-/* Toast */
 .app-toast {
   position: fixed;
   bottom: 24px;

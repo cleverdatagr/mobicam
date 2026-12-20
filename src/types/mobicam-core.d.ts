@@ -58,7 +58,7 @@ export declare function createQrScannerEngine(config?: Record<string, unknown>):
   startScanning: () => Promise<void>;
   stopScanning: () => Promise<void>;
   pauseScanning: () => void;
-  resumeScanning: () => void;
+  resumeScanning: (opts?: { keepDedupe?: boolean }) => void;
   resetDedupe: () => void;
   toggleTorch: () => Promise<void>;
   cycleCamera: () => Promise<void>;

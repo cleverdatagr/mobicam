@@ -893,7 +893,8 @@ export function createQrScannerEngine(initialConfig = {}) {
     if (typeof cfg.onPausedChange === 'function') cfg.onPausedChange(true);
   }
 
-  function resumeScanning() {
+  function resumeScanning(opts = {}) {
+    const { keepDedupe = false } = opts || {};
     if (!state.isScanning) {
       if (suspendedByVisibility) {
         suspendedWhilePaused = false;
@@ -906,7 +907,15 @@ export function createQrScannerEngine(initialConfig = {}) {
       return;
     }
     state.isScanPaused = false;
-    resetDedupe();
+    if (!keepDedupe) {
+      const prev = lastConfirmedText;
+      resetDedupe();
+      // Keep sliding-window release-to-rearm lock on the QR still under the lens so
+      // resuming while pointed at the same code never re-fires until moved away (or different QR)
+      if (prev && cfg.cooldownMs > 0) {
+        recentScans[prev] = Date.now();
+      }
+    }
     if (videoEl && videoEl.paused) {
       videoEl.play().catch(() => {});
     }

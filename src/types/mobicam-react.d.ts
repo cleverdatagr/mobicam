@@ -45,7 +45,7 @@ export interface QrScannerHandle {
   startScanning: () => Promise<void> | void;
   stopScanning: () => Promise<void> | void;
   pauseScanning: () => void;
-  resumeScanning: () => void;
+  resumeScanning: (opts?: { keepDedupe?: boolean }) => void;
   resetDedupe: () => void;
   toggleTorch: () => Promise<void> | void;
   cycleCamera: () => Promise<void> | void;

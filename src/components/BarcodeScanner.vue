@@ -681,10 +681,17 @@ export default {
       this.$emit("paused", true);
     },
 
-    resumeScanning() {
+    resumeScanning(opts = {}) {
+      const { keepDedupe = false } = opts || {};
       if (!this.isScanning) return;
       this.isScanPaused = false;
-      this.resetDedupe();
+      if (!keepDedupe) {
+        const prev = this.lastConfirmedText;
+        this.resetDedupe();
+        if (prev && this.cooldownMs > 0) {
+          this.recentScans[prev] = Date.now();
+        }
+      }
       this.$emit("paused", false);
     },
 

@@ -1,4 +1,4 @@
-import { b as K } from "./scanner-engine-DTjLajU2.js";
+import { b as K } from "./scanner-engine-B4C04pE1.js";
 import F, { forwardRef as W, useRef as s, useState as $, useEffect as x, useImperativeHandle as _, useMemo as w } from "react";
 import { i as oe, p as ie, a as se } from "./parser-C5q_qK6k.js";
 const a = F.createElement, ae = W(function(M, E) {
@@ -22,7 +22,7 @@ const a = F.createElement, ae = W(function(M, E) {
     onError: Z,
     onStatusChange: T,
     onPausedChange: P
-  } = M || {}, l = s(null), i = s(null), y = s(null), n = s(null), o = s({ onScan: k, onInvalidQr: R, onError: Z, onStatusChange: T, onPausedChange: P });
+  } = M || {}, l = s(null), i = s(null), y = s(null), t = s(null), o = s({ onScan: k, onInvalidQr: R, onError: Z, onStatusChange: T, onPausedChange: P });
   o.current = { onScan: k, onInvalidQr: R, onError: Z, onStatusChange: T, onPausedChange: P };
   const [e, Y] = $({
     isScanning: !1,
@@ -41,7 +41,7 @@ const a = F.createElement, ae = W(function(M, E) {
     errorMessage: ""
   }), [C, Q] = $(null), u = s(null), m = s({ dist: null, zoom: 1 });
   x(() => {
-    const t = K({
+    const n = K({
       urlOnly: g,
       soundOnScan: b,
       vibrateOnScan: p,
@@ -58,13 +58,13 @@ const a = F.createElement, ae = W(function(M, E) {
       onStatusChange: (r) => o.current.onStatusChange && o.current.onStatusChange(r),
       onPausedChange: (r) => o.current.onPausedChange && o.current.onPausedChange(r)
     });
-    return n.current = t, l.current && t.attachVideo(l.current), I && t.startScanning(), () => {
-      u.current && clearTimeout(u.current), t.destroy(), n.current = null;
+    return t.current = n, l.current && n.attachVideo(l.current), I && n.startScanning(), () => {
+      u.current && clearTimeout(u.current), n.destroy(), t.current = null;
     };
   }, []), x(() => {
-    n.current && l.current && n.current.attachVideo(l.current);
+    t.current && l.current && t.current.attachVideo(l.current);
   }), x(() => {
-    n.current && n.current.updateConfig({
+    t.current && t.current.updateConfig({
       urlOnly: g,
       soundOnScan: b,
       vibrateOnScan: p,
@@ -76,22 +76,22 @@ const a = F.createElement, ae = W(function(M, E) {
       preventConsecutive: N
     });
   }, [g, b, p, c, f, h, S, v, N]), _(E, () => ({
-    startScanning: () => n.current && n.current.startScanning(),
-    stopScanning: () => n.current && n.current.stopScanning(),
-    pauseScanning: () => n.current && n.current.pauseScanning(),
-    resumeScanning: () => n.current && n.current.resumeScanning(),
-    resetDedupe: () => n.current && n.current.resetDedupe(),
-    toggleTorch: () => n.current && n.current.toggleTorch(),
-    cycleCamera: () => n.current && n.current.cycleCamera(),
+    startScanning: () => t.current && t.current.startScanning(),
+    stopScanning: () => t.current && t.current.stopScanning(),
+    pauseScanning: () => t.current && t.current.pauseScanning(),
+    resumeScanning: (n) => t.current && t.current.resumeScanning(n),
+    resetDedupe: () => t.current && t.current.resetDedupe(),
+    toggleTorch: () => t.current && t.current.toggleTorch(),
+    cycleCamera: () => t.current && t.current.cycleCamera(),
     triggerFileUpload: () => i.current && i.current.click()
   }));
   const A = w(() => {
-    const t = [];
-    e.minZoom < 0.95 && t.push({ label: `${Number(e.minZoom.toFixed(1))}x`, val: e.minZoom }), t.push({ label: "1x", val: 1 });
+    const n = [];
+    e.minZoom < 0.95 && n.push({ label: `${Number(e.minZoom.toFixed(1))}x`, val: e.minZoom }), n.push({ label: "1x", val: 1 });
     const r = e.maxZoom > 1 ? e.maxZoom : 3;
     return [1.5, 2, 3].forEach((d) => {
-      d <= r + 0.05 && t.push({ label: `${d}x`, val: d });
-    }), t;
+      d <= r + 0.05 && n.push({ label: `${d}x`, val: d });
+    }), n;
   }, [e.minZoom, e.maxZoom]), U = w(() => {
     if (e.digitalZoomFallback > 1)
       return {
@@ -99,34 +99,34 @@ const a = F.createElement, ae = W(function(M, E) {
         transformOrigin: "center center",
         transition: "transform 0.2s ease"
       };
-  }, [e.digitalZoomFallback]), V = (t) => {
+  }, [e.digitalZoomFallback]), V = (n) => {
     if (!e.isScanning) {
-      n.current && n.current.startScanning();
+      t.current && t.current.startScanning();
       return;
     }
-    if (!y.current || !n.current) return;
+    if (!y.current || !t.current) return;
     const r = y.current.getBoundingClientRect();
-    Q({ x: t.clientX - r.left, y: t.clientY - r.top }), u.current && clearTimeout(u.current), u.current = setTimeout(() => Q(null), 900), n.current.triggerActiveRefocus();
-  }, D = (t) => {
-    !e.isScanning || t.touches.length !== 2 || (m.current = {
+    Q({ x: n.clientX - r.left, y: n.clientY - r.top }), u.current && clearTimeout(u.current), u.current = setTimeout(() => Q(null), 900), t.current.triggerActiveRefocus();
+  }, D = (n) => {
+    !e.isScanning || n.touches.length !== 2 || (m.current = {
       dist: Math.hypot(
-        t.touches[0].clientX - t.touches[1].clientX,
-        t.touches[0].clientY - t.touches[1].clientY
+        n.touches[0].clientX - n.touches[1].clientX,
+        n.touches[0].clientY - n.touches[1].clientY
       ),
       zoom: e.currentZoom
     });
-  }, H = (t) => {
-    if (!e.isScanning || t.touches.length !== 2 || !m.current.dist || !n.current) return;
+  }, H = (n) => {
+    if (!e.isScanning || n.touches.length !== 2 || !m.current.dist || !t.current) return;
     const d = Math.hypot(
-      t.touches[0].clientX - t.touches[1].clientX,
-      t.touches[0].clientY - t.touches[1].clientY
+      n.touches[0].clientX - n.touches[1].clientX,
+      n.touches[0].clientY - n.touches[1].clientY
     ) / m.current.dist, G = e.maxZoom > 1 ? e.maxZoom : 4, J = Math.max(e.minZoom, Math.min(m.current.zoom * d, G));
-    n.current.applyZoom(J);
-  }, L = (t) => {
-    t.touches.length < 2 && (m.current.dist = null);
-  }, j = async (t) => {
-    const r = t.target.files && t.target.files[0];
-    r && n.current && await n.current.decodeImageFile(r), t.target.value = "";
+    t.current.applyZoom(J);
+  }, L = (n) => {
+    n.touches.length < 2 && (m.current.dist = null);
+  }, j = async (n) => {
+    const r = n.target.files && n.target.files[0];
+    r && t.current && await t.current.decodeImageFile(r), n.target.value = "";
   }, q = [
     "mobicam-react-root",
     z ? "mobicam-fill" : "",
@@ -153,7 +153,7 @@ const a = F.createElement, ae = W(function(M, E) {
           {
             type: "button",
             className: "mobicam-btn mobicam-btn-primary",
-            onClick: () => n.current && n.current.resumeScanning()
+            onClick: () => t.current && t.current.resumeScanning()
           },
           c === "el" ? "▶ Επόμενο QR" : "▶ Scan Next QR"
         ),
@@ -162,7 +162,7 @@ const a = F.createElement, ae = W(function(M, E) {
           {
             type: "button",
             className: "mobicam-btn mobicam-btn-danger",
-            onClick: () => n.current && n.current.stopScanning()
+            onClick: () => t.current && t.current.stopScanning()
           },
           c === "el" ? "⏹ Διακοπή" : "⏹ Stop"
         )
@@ -172,7 +172,7 @@ const a = F.createElement, ae = W(function(M, E) {
           type: "button",
           className: "mobicam-btn mobicam-btn-primary",
           disabled: e.isInitializing,
-          onClick: () => n.current && n.current.startScanning()
+          onClick: () => t.current && t.current.startScanning()
         },
         e.isInitializing ? c === "el" ? "⏳ Εκκίνηση Κάμερας..." : "⏳ Starting Camera..." : c === "el" ? "▶ Σάρωση QR" : "▶ Scan QR"
       ),
@@ -251,8 +251,8 @@ const a = F.createElement, ae = W(function(M, E) {
         "div",
         {
           className: "mobicam-paused",
-          onClick: (t) => {
-            t.stopPropagation(), n.current && n.current.resumeScanning();
+          onClick: (n) => {
+            n.stopPropagation(), t.current && t.current.resumeScanning();
           }
         },
         a(
@@ -284,8 +284,8 @@ const a = F.createElement, ae = W(function(M, E) {
             type: "button",
             className: "mobicam-float-btn",
             title: c === "el" ? "Σάρωση από εικόνα" : "Scan from image",
-            onClick: (t) => {
-              t.stopPropagation(), i.current && i.current.click();
+            onClick: (n) => {
+              n.stopPropagation(), i.current && i.current.click();
             }
           },
           "📁"
@@ -296,8 +296,8 @@ const a = F.createElement, ae = W(function(M, E) {
             type: "button",
             className: `mobicam-float-btn${e.isTorchOn ? " active" : ""}`,
             title: c === "el" ? "Φακός" : "Flashlight",
-            onClick: (t) => {
-              t.stopPropagation(), n.current && n.current.toggleTorch();
+            onClick: (n) => {
+              n.stopPropagation(), t.current && t.current.toggleTorch();
             }
           },
           e.isTorchOn ? "🔦" : "💡"
@@ -308,8 +308,8 @@ const a = F.createElement, ae = W(function(M, E) {
             type: "button",
             className: "mobicam-float-btn",
             title: c === "el" ? "Εναλλαγή Κάμερας" : "Switch Camera",
-            onClick: (t) => {
-              t.stopPropagation(), n.current && n.current.cycleCamera();
+            onClick: (n) => {
+              n.stopPropagation(), t.current && t.current.cycleCamera();
             }
           },
           "🔄"
@@ -319,17 +319,17 @@ const a = F.createElement, ae = W(function(M, E) {
         "div",
         { className: "mobicam-zoom-bar" },
         A.map(
-          (t) => a(
+          (n) => a(
             "button",
             {
-              key: t.val,
+              key: n.val,
               type: "button",
-              className: `mobicam-zoom-pill${Math.abs(e.currentZoom - t.val) < 0.15 ? " active" : ""}`,
+              className: `mobicam-zoom-pill${Math.abs(e.currentZoom - n.val) < 0.15 ? " active" : ""}`,
               onClick: (r) => {
-                r.stopPropagation(), n.current && n.current.applyZoom(t.val);
+                r.stopPropagation(), t.current && t.current.applyZoom(n.val);
               }
             },
-            t.label
+            n.label
           )
         )
       )
@@ -343,7 +343,7 @@ const a = F.createElement, ae = W(function(M, E) {
         {
           type: "button",
           style: { background: "none", border: "none", color: "#fca5a5", cursor: "pointer" },
-          onClick: () => n.current && n.current.clearError()
+          onClick: () => t.current && t.current.clearError()
         },
         "✕"
       )

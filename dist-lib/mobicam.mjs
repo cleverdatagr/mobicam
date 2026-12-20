@@ -1,21 +1,21 @@
-import { readBarcodesFromImageData as y, setZXingModuleOverrides as T } from "zxing-wasm/reader";
-import { p as M, a as R } from "./parser-C5q_qK6k.js";
-import { i as E } from "./parser-C5q_qK6k.js";
-function I(a, t, e, i, s, n, o, c) {
+import { readBarcodesFromImageData as P, setZXingModuleOverrides as N } from "zxing-wasm/reader";
+import { p as U, a as $ } from "./parser-C5q_qK6k.js";
+import { i as at } from "./parser-C5q_qK6k.js";
+function H(a, t, e, i, s, n, o, c) {
   var r = typeof a == "function" ? a.options : a;
   return t && (r.render = t, r.staticRenderFns = e, r._compiled = !0), r._scopeId = "data-v-" + n, {
     exports: a,
     options: r
   };
 }
-const x = {
+const F = {
   formats: ["QRCode"],
   tryHarder: !0,
   tryRotate: !0,
   tryInvert: !0,
   tryDownscale: !0,
   maxNumberOfSymbols: 1
-}, k = {
+}, X = {
   name: "QrScanner",
   props: {
     elementId: {
@@ -189,17 +189,17 @@ const x = {
     }
   },
   mounted() {
-    this.configureZXingWasmPath(this.wasmPath), this.initNativeQrDetector(), this.autoStart && this.startScanning();
+    this.configureZXingWasmPath(this.wasmPath), this.initNativeQrDetector(), this._onVisibilityChange = () => this.handlePageVisibilityChange(), this._onWindowWake = () => this.handleWindowWake(), typeof document != "undefined" && document.addEventListener("visibilitychange", this._onVisibilityChange), typeof window != "undefined" && (window.addEventListener("pageshow", this._onWindowWake), window.addEventListener("focus", this._onWindowWake)), this.autoStart && this.startScanning();
   },
   beforeDestroy() {
-    this.cleanupScanner(), this.audioCtx && typeof this.audioCtx.close == "function" && (this.audioCtx.close().catch(() => {
+    typeof document != "undefined" && this._onVisibilityChange && document.removeEventListener("visibilitychange", this._onVisibilityChange), typeof window != "undefined" && this._onWindowWake && (window.removeEventListener("pageshow", this._onWindowWake), window.removeEventListener("focus", this._onWindowWake)), this._wakeTimer && (clearTimeout(this._wakeTimer), this._wakeTimer = null), this.cleanupScanner(), this.audioCtx && typeof this.audioCtx.close == "function" && (this.audioCtx.close().catch(() => {
     }), this.audioCtx = null);
   },
   methods: {
     configureZXingWasmPath(a) {
       if (!a) return;
       const t = a.endsWith("/") ? a : `${a}/`;
-      T({
+      N({
         locateFile: (e) => `${t}${e}`
       });
     },
@@ -209,8 +209,15 @@ const x = {
     pauseScanning() {
       !this.isScanning || this.isScanPaused || (this.isScanPaused = !0, this.$emit("paused", !0));
     },
-    resumeScanning() {
-      this.isScanning && (this.isScanPaused = !1, this.resetDedupe(), this.$emit("paused", !1));
+    resumeScanning(a = {}) {
+      const { keepDedupe: t = !1 } = a || {};
+      if (this.isScanning) {
+        if (this.isScanPaused = !1, !t) {
+          const e = this.lastConfirmedText;
+          this.resetDedupe(), e && this.cooldownMs > 0 && (this.recentScans[e] = Date.now());
+        }
+        this.$emit("paused", !1);
+      }
     },
     resetDedupe() {
       this.lastConfirmedText = "", this.lastDuplicateToastAt = 0, this.lastInvalidToastAt = 0, this.recentScans = {};
@@ -326,42 +333,101 @@ const x = {
     async openCameraStream(a = null) {
       let t = await navigator.mediaDevices.getUserMedia(this.buildVideoConstraints(a));
       if (!a && this.cameras.length === 0 && await this.fetchAvailableCameras() && this.selectedCameraId) {
-        const s = t.getVideoTracks()[0], n = s && s.getSettings ? s.getSettings().deviceId : null;
-        n && n !== this.selectedCameraId && (t.getTracks().forEach((o) => o.stop()), t = await navigator.mediaDevices.getUserMedia(this.buildVideoConstraints(this.selectedCameraId)));
+        const n = t.getVideoTracks()[0], o = n && n.getSettings ? n.getSettings().deviceId : null;
+        o && o !== this.selectedCameraId && (t.getTracks().forEach((c) => c.stop()), t = await navigator.mediaDevices.getUserMedia(this.buildVideoConstraints(this.selectedCameraId)));
       }
       const e = this.getVideoElement();
       if (!e)
-        throw t.getTracks().forEach((i) => i.stop()), new Error("Video element not mounted.");
-      this.mediaStream = t, e.srcObject = t, await new Promise((i) => {
+        throw t.getTracks().forEach((s) => s.stop()), new Error("Video element not mounted.");
+      if (this._trackCleanup) {
+        try {
+          this._trackCleanup();
+        } catch (s) {
+        }
+        this._trackCleanup = null;
+      }
+      this.mediaStream = t;
+      const i = t.getVideoTracks && t.getVideoTracks()[0];
+      if (i && i.addEventListener) {
+        const s = () => {
+          this.isScanning && this.mediaStream === t && this.handleUnexpectedStreamLoss();
+        };
+        i.addEventListener("ended", s), this._trackCleanup = () => {
+          try {
+            i.removeEventListener("ended", s);
+          } catch (n) {
+          }
+        };
+      }
+      e.srcObject = t, await new Promise((s) => {
         if (e.readyState >= 1) {
-          i();
+          s();
           return;
         }
-        const s = () => {
-          e.removeEventListener("loadedmetadata", s), i();
+        const n = () => {
+          e.removeEventListener("loadedmetadata", n), s();
         };
-        e.addEventListener("loadedmetadata", s), setTimeout(i, 1e3);
+        e.addEventListener("loadedmetadata", n), setTimeout(s, 1e3);
       }), await e.play().catch(() => {
       });
     },
-    async startScanning() {
-      if (!(this.isScanning || this.isInitializing)) {
+    isStreamHealthy() {
+      const a = this.mediaStream;
+      if (!a || a.active === !1) return !1;
+      const t = a.getVideoTracks && a.getVideoTracks()[0];
+      return !(!t || t.readyState === "ended" || t.enabled === !1);
+    },
+    scheduleWakeRestart(a = !1) {
+      this._wakeTimer && clearTimeout(this._wakeTimer), this._wakeTimer = setTimeout(async () => {
+        this._wakeTimer = null, !(typeof document != "undefined" && document.visibilityState === "hidden") && (this.isScanning && this.isStreamHealthy() || (await this.startScanning({ silentOnFail: !0, retryOnBusy: !0 }), this.isScanning && a && this.pauseScanning()));
+      }, 240);
+    },
+    async handleUnexpectedStreamLoss() {
+      const a = this.isScanPaused;
+      if (typeof document != "undefined" && document.visibilityState === "hidden") {
+        this._suspendedByVisibility = !0, this._suspendedWhilePaused = a, await this.stopScanning({ internalSuspend: !0 });
+        return;
+      }
+      await this.stopScanning({ internalSuspend: !0 }), this.scheduleWakeRestart(a);
+    },
+    handlePageVisibilityChange() {
+      typeof document != "undefined" && (document.visibilityState === "hidden" ? (this.isScanning || this.isInitializing) && (this._suspendedByVisibility = !0, this._suspendedWhilePaused = this.isScanPaused, this.stopScanning({ internalSuspend: !0 })) : document.visibilityState === "visible" && (this._suspendedByVisibility ? this.scheduleWakeRestart(this._suspendedWhilePaused) : this.isScanning && !this.isStreamHealthy() && this.handleUnexpectedStreamLoss()));
+    },
+    handleWindowWake() {
+      typeof document != "undefined" && document.visibilityState === "hidden" || (this._suspendedByVisibility ? this.scheduleWakeRestart(this._suspendedWhilePaused) : this.isScanning && !this.isStreamHealthy() && this.handleUnexpectedStreamLoss());
+    },
+    async startScanning(a = {}) {
+      const { silentOnFail: t = !1, retryOnBusy: e = !1 } = a || {};
+      if (this.isScanning) {
+        if (this.isStreamHealthy()) return;
+        await this.stopScanning({ internalSuspend: !0 });
+      }
+      if (!this.isInitializing) {
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-          const a = this.lang === "el" ? "Η πρόσβαση στην κάμερα απαιτεί HTTPS και υποστηριζόμενο browser." : "Camera access requires HTTPS and a supported browser.";
-          this.emitError({ name: "HttpsRequiredError", message: a }, a);
+          const i = this.lang === "el" ? "Η πρόσβαση στην κάμερα απαιτεί HTTPS και υποστηριζόμενο browser." : "Camera access requires HTTPS and a supported browser.";
+          t || this.emitError({ name: "HttpsRequiredError", message: i }, i);
           return;
         }
-        this.errorMessage = "", this.isInitializing = !0, this.currentZoom = 1, this.maxZoom = 1;
+        this._suspendedByVisibility = !1, this._suspendedWhilePaused = !1, this.errorMessage = "", this.isInitializing = !0, this.currentZoom = 1, this.maxZoom = 1;
         try {
           if (this.cameras.length === 0 && await this.fetchAvailableCameras(), !this.selectedCameraId && this.cameras.length > 0) {
-            const a = this.findCameraZero(this.cameras);
-            this.selectedCameraId = a ? a.id : this.normalCameraId || null;
+            const i = this.findCameraZero(this.cameras);
+            this.selectedCameraId = i ? i.id : this.normalCameraId || null;
           }
-          this.nativeBarcodeDetector || await this.initNativeQrDetector(), await this.openCameraStream(this.selectedCameraId), this.isScanning = !0, this.isScanPaused = !1, this.frameTick = 0, this.wasmTick = 0, this.resetDedupe(), this.$emit("status-change", !0), this.startLoopTimer && clearTimeout(this.startLoopTimer), this.startLoopTimer = setTimeout(async () => {
+          this.nativeBarcodeDetector || await this.initNativeQrDetector();
+          try {
+            await this.openCameraStream(this.selectedCameraId);
+          } catch (i) {
+            if (e && i && (i.name === "NotReadableError" || i.name === "AbortError" || i.name === "OverconstrainedError"))
+              await new Promise((s) => setTimeout(s, 450)), await this.openCameraStream(null);
+            else
+              throw i;
+          }
+          this.isScanning = !0, this.isScanPaused = !1, this.frameTick = 0, this.wasmTick = 0, this.resetDedupe(), this.$emit("status-change", !0), this.startLoopTimer && clearTimeout(this.startLoopTimer), this.startLoopTimer = setTimeout(async () => {
             this.startLoopTimer = null, this.isScanning && (this.checkHardwareCapabilities(), await this.syncTrackConstraints(), await this.triggerActiveRefocus(), this.measureVideoResolution(), this.startQrVideoLoop());
           }, 300);
-        } catch (a) {
-          this.emitError(a);
+        } catch (i) {
+          t ? this.isScanning = !1 : this.emitError(i);
         } finally {
           this.isInitializing = !1;
         }
@@ -376,8 +442,13 @@ const x = {
      *   without downscaling blur.
      */
     startQrVideoLoop() {
-      this.isScanning && (this.nativeScanTimer && clearInterval(this.nativeScanTimer), this.nativeScanTimer = setInterval(async () => {
-        if (!this.isScanning || this.isScanPaused || this.isDetecting) return;
+      this.isScanning && (this.nativeScanTimer && clearInterval(this.nativeScanTimer), this._healthTick = 0, this.nativeScanTimer = setInterval(async () => {
+        if (!this.isScanning) return;
+        if (++this._healthTick % 20 === 0 && !this.isStreamHealthy()) {
+          this.handleUnexpectedStreamLoss();
+          return;
+        }
+        if (this.isScanPaused || this.isDetecting) return;
         const a = this.getVideoElement();
         if (!(!a || a.readyState < 2)) {
           this.isDetecting = !0;
@@ -385,73 +456,70 @@ const x = {
             !this.videoResolution && a.videoWidth && this.measureVideoResolution();
             const t = a.videoWidth, e = a.videoHeight;
             if (!t || !e || t < 50 || e < 50) return;
-            let i = null, s = !1, n = 0, o = 0, c = 1;
-            const r = this.scanAreaMode === "box";
-            if (this.nativeBarcodeDetector && !r)
-              try {
-                const m = await this.nativeBarcodeDetector.detect(a);
-                m && m.length > 0 && m[0].rawValue && (i = {
-                  text: m[0].rawValue,
-                  box: m[0].boundingBox || null
-                });
-              } catch (m) {
-              }
-            if (!i && t >= 100) {
+            let i = null, s = 0, n = 0, o = 1;
+            const c = this.scanAreaMode === "box", f = (a.closest && a.closest(".viewport-box, .mobicam-viewport") || a.parentElement || a).getBoundingClientRect(), b = f.width > 20 ? f.width : 0, u = f.height > 20 ? f.height : 0, p = Math.max(1, this.digitalZoomFallback || 1);
+            let C, y, g;
+            if (b > 0 && u > 0)
+              g = Math.max(b / t, u / e) * p, C = Math.min(t, Math.round(b / g)), y = Math.min(e, Math.round(u / g));
+            else {
+              const S = Math.round(Math.min(t, e) / p);
+              C = S, y = S, g = 1;
+            }
+            const x = Math.max(0, Math.floor((t - C) / 2)), T = Math.max(0, Math.floor((e - y) / 2)), I = Math.floor(C * 0.03), A = Math.floor(y * 0.03), O = x + I, E = T + A, M = Math.max(40, C - I * 2), k = Math.max(40, y - A * 2);
+            if (t >= 100 && M >= 40 && k >= 40) {
               this.cropCanvas || (this.cropCanvas = document.createElement("canvas"), this.cropCtx = this.cropCanvas.getContext("2d", { willReadFrequently: !0 }));
-              const m = this.frameTick++, p = r || m % 2 === 1;
-              let l = t, h = e;
-              if (p) {
-                const d = r ? Math.max(0.3, Math.min(0.95, this.localCrop / 100)) : 0.55, u = Math.floor(Math.min(t, e) * d);
-                n = Math.floor((t - u) / 2), o = Math.floor((e - u) / 2), l = u, h = u, s = !0, c = 1, this.cropCanvas.width = l, this.cropCanvas.height = h, this.cropCtx.drawImage(a, n, o, u, u, 0, 0, l, h);
+              const S = this.frameTick++, R = c || S % 2 === 1;
+              let h, m, v, w;
+              if (R) {
+                const l = c ? Math.max(0.3, Math.min(0.95, this.localCrop / 100)) : 0.58;
+                h = Math.max(40, Math.floor(Math.min(M, k) * l)), m = h, s = x + Math.floor((C - h) / 2), n = T + Math.floor((y - m) / 2), o = 1, v = h, w = m;
               } else
-                c = Math.min(1, 1080 / Math.max(t, e)), l = Math.round(t * c), h = Math.round(e * c), s = !1, this.cropCanvas.width = l, this.cropCanvas.height = h, this.cropCtx.drawImage(a, 0, 0, t, e, 0, 0, l, h);
-              if (this.nativeBarcodeDetector && p)
+                s = O, n = E, h = M, m = k, o = Math.min(1, 1080 / Math.max(h, m)), v = Math.max(40, Math.round(h * o)), w = Math.max(40, Math.round(m * o));
+              if (this.cropCanvas.width = v, this.cropCanvas.height = w, this.cropCtx.drawImage(a, s, n, h, m, 0, 0, v, w), this.nativeBarcodeDetector)
                 try {
-                  const d = await this.nativeBarcodeDetector.detect(this.cropCanvas);
-                  d && d.length > 0 && d[0].rawValue && (i = {
-                    text: d[0].rawValue,
-                    box: d[0].boundingBox || null
+                  const l = await this.nativeBarcodeDetector.detect(this.cropCanvas);
+                  l && l.length > 0 && l[0].rawValue && (i = {
+                    text: l[0].rawValue,
+                    box: l[0].boundingBox || null
                   });
-                } catch (d) {
+                } catch (l) {
                 }
-              const v = !this.nativeBarcodeDetector || this.wasmTick++ % 3 === 0;
-              if (!i && v)
+              const L = !this.nativeBarcodeDetector || this.wasmTick++ % 3 === 0;
+              if (!i && L)
                 try {
-                  const d = this.cropCtx.getImageData(0, 0, l, h), u = await y(d, x);
-                  if (u && u.length > 0 && u[0].text) {
-                    const f = u[0];
-                    let g = null;
-                    if (f.position) {
-                      const C = Math.min(f.position.topLeft.x, f.position.bottomLeft.x), _ = Math.max(f.position.topRight.x, f.position.bottomRight.x), b = Math.min(f.position.topLeft.y, f.position.topRight.y), S = Math.max(f.position.bottomLeft.y, f.position.bottomRight.y);
-                      g = {
-                        x: C,
-                        y: b,
-                        width: Math.max(10, _ - C),
-                        height: Math.max(10, S - b)
+                  const l = this.cropCtx.getImageData(0, 0, v, w), _ = await P(l, F);
+                  if (_ && _.length > 0 && _[0].text) {
+                    const d = _[0];
+                    let Z = null;
+                    if (d.position) {
+                      const D = Math.min(d.position.topLeft.x, d.position.bottomLeft.x), Q = Math.max(d.position.topRight.x, d.position.bottomRight.x), B = Math.min(d.position.topLeft.y, d.position.topRight.y), W = Math.max(d.position.bottomLeft.y, d.position.bottomRight.y);
+                      Z = {
+                        x: D,
+                        y: B,
+                        width: Math.max(10, Q - D),
+                        height: Math.max(10, W - B)
                       };
                     }
                     i = {
-                      text: f.text,
-                      box: g
+                      text: d.text,
+                      box: Z
                     };
                   }
-                } catch (d) {
+                } catch (l) {
                 }
             }
             if (i && i.text && this.handleScanSuccess(
               i.text,
               { format: "QR_CODE", raw: i },
               { source: "camera" }
-            ) && i.box) {
-              const p = a.getBoundingClientRect(), l = Math.max(p.width / t, p.height / e), h = (t * l - p.width) / 2, v = (e * l - p.height) / 2;
-              let d = i.box.x / c, u = i.box.y / c;
-              const f = i.box.width / c, g = i.box.height / c;
-              s && (d += n, u += o), this.detectedBox = {
+            ) && i.box && b > 0 && u > 0) {
+              const R = s + i.box.x / o, h = n + i.box.y / o, m = i.box.width / o, v = i.box.height / o;
+              this.detectedBox = {
                 show: !0,
-                x: d * l - h,
-                y: u * l - v,
-                w: f * l,
-                h: g * l
+                x: (R - x) * g,
+                y: (h - T) * g,
+                w: m * g,
+                h: v * g
               }, this.detectedBoxTimer && clearTimeout(this.detectedBoxTimer), this.detectedBoxTimer = setTimeout(() => {
                 this.detectedBox.show = !1;
               }, 350);
@@ -466,18 +534,26 @@ const x = {
     stopQrVideoLoop() {
       this.nativeScanTimer && (clearInterval(this.nativeScanTimer), this.nativeScanTimer = null), this.detectedBox.show = !1;
     },
-    async stopScanning() {
+    async stopScanning(a = {}) {
+      const { internalSuspend: t = !1 } = a || {};
+      if (t || (this._suspendedByVisibility = !1, this._suspendedWhilePaused = !1), this._trackCleanup) {
+        try {
+          this._trackCleanup();
+        } catch (s) {
+        }
+        this._trackCleanup = null;
+      }
       this.stopQrVideoLoop(), this.clearTimers(), this.isScanPaused = !1, this.resetDedupe(), this.videoResolution = "", this.cropCanvas = null, this.cropCtx = null;
-      const a = this.isScanning;
+      const e = this.isScanning;
       if (this.mediaStream) {
         try {
-          this.mediaStream.getTracks().forEach((e) => e.stop());
-        } catch (e) {
+          this.mediaStream.getTracks().forEach((s) => s.stop());
+        } catch (s) {
         }
         this.mediaStream = null;
       }
-      const t = this.getVideoElement();
-      t && t.srcObject && (t.srcObject = null), a && (this.isScanning = !1, this.$emit("status-change", !1)), this.isTorchOn = !1, this.hasTorch = !1, this.currentZoom = 1, this.maxZoom = 1, this.digitalZoomFallback = 1;
+      const i = this.getVideoElement();
+      i && i.srcObject && (i.srcObject = null), e && (this.isScanning = !1, this.$emit("status-change", !1)), this.isTorchOn = !1, this.hasTorch = !1, this.currentZoom = 1, this.maxZoom = 1, this.digitalZoomFallback = 1;
     },
     async cleanupScanner() {
       await this.stopScanning();
@@ -486,7 +562,7 @@ const x = {
       if (!a || typeof a != "string") return !1;
       const s = a.trim();
       if (!s || !i && this.isScanPaused) return !1;
-      const n = Date.now(), o = M(s);
+      const n = Date.now(), o = U(s);
       if (this.localUrlOnly && !o)
         return this.$emit("invalid-qr", {
           text: s,
@@ -522,7 +598,7 @@ const x = {
           navigator.vibrate(80);
         } catch (r) {
         }
-      const c = o || R(s);
+      const c = o || $(s);
       return this.$emit("scan", {
         url: o ? o.url : null,
         text: s,
@@ -672,17 +748,17 @@ const x = {
     async decodeQrFromImageElement(a) {
       const t = document.createElement("canvas"), e = t.getContext("2d", { willReadFrequently: !0 }), i = Math.max(a.width, a.height), s = i > 1800 ? [1600, Math.min(i, 3e3)] : [i];
       for (let n = 0; n < s.length; n++) {
-        const o = s[n], c = Math.min(1, o / i), r = Math.max(1, Math.round(a.width * c)), m = Math.max(1, Math.round(a.height * c));
-        t.width = r, t.height = m, e.drawImage(a, 0, 0, r, m);
-        const p = e.getImageData(0, 0, r, m), l = await y(p, x);
-        if (l && l.length > 0 && l[0].text)
-          return l[0].text;
+        const o = s[n], c = Math.min(1, o / i), r = Math.max(1, Math.round(a.width * c)), f = Math.max(1, Math.round(a.height * c));
+        t.width = r, t.height = f, e.drawImage(a, 0, 0, r, f);
+        const b = e.getImageData(0, 0, r, f), u = await P(b, F);
+        if (u && u.length > 0 && u[0].text)
+          return u[0].text;
         if (this.nativeBarcodeDetector || await this.initNativeQrDetector(), this.nativeBarcodeDetector)
           try {
-            const h = await this.nativeBarcodeDetector.detect(t);
-            if (h && h.length > 0 && h[0].rawValue)
-              return h[0].rawValue;
-          } catch (h) {
+            const p = await this.nativeBarcodeDetector.detect(t);
+            if (p && p.length > 0 && p[0].rawValue)
+              return p[0].rawValue;
+          } catch (p) {
           }
       }
       return null;
@@ -730,7 +806,7 @@ const x = {
     }
   }
 };
-var A = function() {
+var z = function() {
   var t = this, e = t._self._c;
   return e("div", { staticClass: "scanner-wrapper" }, [e("input", { ref: "fileInput", staticClass: "hidden-file-input", attrs: { type: "file", accept: "image/*" }, on: { change: t.handleFileUpload } }), t.showAdvanced && t.showSettings ? e("div", { staticClass: "settings-panel" }, [e("div", { staticClass: "panel-header" }, [e("h4", [t._v("🔧 " + t._s(t.lang === "el" ? "Ρυθμίσεις Κάμερας & QR" : "Camera & QR Settings"))]), e("button", { staticClass: "btn-close", attrs: { type: "button" }, on: { click: function(i) {
     t.showSettings = !1;
@@ -809,27 +885,27 @@ var A = function() {
   }), 0) : t._e()], 1), t.showAdvanced && t.isScanning ? e("div", { staticClass: "status-badges-container" }, [e("div", { staticClass: "badge-row" }, [e("span", { staticClass: "info-badge engine-badge" }, [t._v(" " + t._s(t.isNativeDetectorAvailable ? "⚡ ML Kit + WASM QR" : "⚙️ ZXing WASM QR") + " ")]), t.videoResolution ? e("span", { staticClass: "info-badge camera-badge" }, [t._v(" 📐 " + t._s(t.videoResolution) + " ")]) : t._e(), e("span", { staticClass: "info-badge", class: t.isMacroMode ? "macro-status-badge" : "mode-badge" }, [t._v(" " + t._s(t.isMacroMode ? "🌿 Macro Lens" : t.localUrlOnly ? "🔗 QR URL" : "🎯 QR") + " ")]), t.isHighContrast ? e("span", { staticClass: "info-badge contrast-badge" }, [t._v(" 🌓 High Contrast ")]) : t._e(), t.currentZoom !== 1 ? e("span", { staticClass: "info-badge zoom-badge" }, [t._v(" 🔍 " + t._s(t.currentZoom.toFixed(1)) + "x ")]) : t._e(), t.isTorchOn ? e("span", { staticClass: "info-badge torch-active-badge" }, [t._v(" 🔦 " + t._s(t.lang === "el" ? "Φακός ON" : "Flash ON") + " ")]) : t._e()])]) : t._e(), t.errorMessage ? e("div", { staticClass: "error-banner" }, [e("span", [t._v("⚠️ " + t._s(t.errorMessage))]), e("button", { staticClass: "btn-dismiss-err", attrs: { type: "button" }, on: { click: function(i) {
     t.errorMessage = "";
   } } }, [t._v("✕")])]) : t._e()]);
-}, Z = [function() {
+}, q = [function() {
   var a = this, t = a._self._c;
   return t("div", { staticClass: "idle-icon-wrapper" }, [t("div", { staticClass: "idle-icon" }, [a._v("📷")]), t("div", { staticClass: "idle-ring" })]);
-}], D = /* @__PURE__ */ I(
-  k,
-  A,
-  Z,
+}], Y = /* @__PURE__ */ H(
+  X,
+  z,
+  q,
   !1,
   null,
-  "1b152f92"
+  "0fc8c538"
 );
-const w = D.exports, B = w;
-function P(a) {
-  a.component("QrScanner", B), a.component("BarcodeScanner", w);
+const V = Y.exports, j = V;
+function J(a) {
+  a.component("QrScanner", j), a.component("BarcodeScanner", V);
 }
 export {
-  w as BarcodeScanner,
-  B as QrScanner,
-  B as default,
-  P as install,
-  E as isHttpUrl,
-  M as parseQrUrl,
-  R as parseScanResult
+  V as BarcodeScanner,
+  j as QrScanner,
+  j as default,
+  J as install,
+  at as isHttpUrl,
+  U as parseQrUrl,
+  $ as parseScanResult
 };

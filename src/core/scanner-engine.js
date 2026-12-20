@@ -118,6 +118,14 @@ export function createQrScannerEngine(initialConfig = {}) {
   let isDetecting = false;
   let frameTick = 0;
   let wasmTick = 0;
+  let healthTick = 0;
+  let pausedStuckCount = 0;
+  let frozenTimeCount = 0;
+  let lastHealthVideoTime = -1;
+  let wakeTimer = null;
+  let suspendedByVisibility = false;
+  let suspendedWhilePaused = false;
+  let activeTrackCleanup = null;
   let lastConfirmedText = '';
   let lastDuplicateToastAt = 0;
   let lastInvalidToastAt = 0;
@@ -197,6 +205,7 @@ export function createQrScannerEngine(initialConfig = {}) {
 
   function clearTimers() {
     if (startTimer) { clearTimeout(startTimer); startTimer = null; }
+    if (wakeTimer) { clearTimeout(wakeTimer); wakeTimer = null; }
     if (refocusTimers.length > 0) { refocusTimers.forEach((t) => clearTimeout(t)); refocusTimers = []; }
     if (flashTimer) { clearTimeout(flashTimer); flashTimer = null; }
     if (boxTimer) { clearTimeout(boxTimer); boxTimer = null; }
@@ -213,6 +222,51 @@ export function createQrScannerEngine(initialConfig = {}) {
   function getActiveTrack() {
     const stream = mediaStream || (videoEl && videoEl.srcObject);
     return stream && stream.getVideoTracks ? stream.getVideoTracks()[0] || null : null;
+  }
+
+  function isStreamHealthy() {
+    const track = getActiveTrack();
+    if (!mediaStream || mediaStream.active === false) return false;
+    if (!track || track.readyState === 'ended' || track.enabled === false) return false;
+    return true;
+  }
+
+  function detachTrackListeners() {
+    if (activeTrackCleanup) {
+      try { activeTrackCleanup(); } catch (_) {}
+      activeTrackCleanup = null;
+    }
+  }
+
+  function scheduleWakeRestart(restorePaused = false) {
+    if (destroyed) return;
+    if (wakeTimer) clearTimeout(wakeTimer);
+    // Give mobile OS camera HAL ~240ms to release FaceID / lock-screen camera hardware
+    wakeTimer = setTimeout(async () => {
+      wakeTimer = null;
+      if (destroyed) return;
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      if (state.isScanning && isStreamHealthy()) return;
+
+      const ok = await startScanning({ silentOnFail: true, retryOnBusy: true });
+      if (ok && restorePaused) {
+        pauseScanning();
+      }
+    }, 240);
+  }
+
+  async function handleUnexpectedStreamDeath() {
+    if (destroyed) return;
+    const wasPaused = state.isScanPaused;
+    const isHidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
+    if (isHidden) {
+      suspendedByVisibility = true;
+      suspendedWhilePaused = wasPaused;
+      await stopScanning({ internalSuspend: true });
+      return;
+    }
+    await stopScanning({ internalSuspend: true });
+    scheduleWakeRestart(wasPaused);
   }
 
   async function enumerateRearCameras() {
@@ -452,9 +506,46 @@ export function createQrScannerEngine(initialConfig = {}) {
   function startQrLoop() {
     if (!state.isScanning) return;
     if (scanInterval) clearInterval(scanInterval);
+    healthTick = 0;
+    pausedStuckCount = 0;
+    frozenTimeCount = 0;
+    lastHealthVideoTime = -1;
 
     scanInterval = setInterval(async () => {
-      if (!state.isScanning || state.isScanPaused || isDetecting || !videoEl || videoEl.readyState < 2) return;
+      if (!state.isScanning || destroyed) return;
+
+      // 1-second hardware stream & video liveness watchdog (catches silent OS screen-lock kills/freezes)
+      if (++healthTick % 20 === 0) {
+        if (!isStreamHealthy()) {
+          handleUnexpectedStreamDeath();
+          return;
+        }
+        if (videoEl && !state.isScanPaused) {
+          if (videoEl.paused || videoEl.ended) {
+            pausedStuckCount++;
+            videoEl.play().catch(() => {});
+            if (pausedStuckCount >= 2) {
+              handleUnexpectedStreamDeath();
+              return;
+            }
+          } else {
+            pausedStuckCount = 0;
+            const ct = typeof videoEl.currentTime === 'number' ? videoEl.currentTime : -1;
+            if (ct > 0 && lastHealthVideoTime > 0 && ct === lastHealthVideoTime) {
+              frozenTimeCount++;
+              if (frozenTimeCount >= 3) {
+                handleUnexpectedStreamDeath();
+                return;
+              }
+            } else {
+              frozenTimeCount = 0;
+            }
+            lastHealthVideoTime = ct;
+          }
+        }
+      }
+
+      if (state.isScanPaused || isDetecting || !videoEl || videoEl.readyState < 2) return;
       isDetecting = true;
       try {
         const vw = videoEl.videoWidth;
@@ -595,17 +686,25 @@ export function createQrScannerEngine(initialConfig = {}) {
     }, 50);
   }
 
-  async function startScanning() {
-    if (state.isScanning || state.isInitializing || destroyed) return;
+  async function startScanning(opts = {}) {
+    const { silentOnFail = false, retryOnBusy = false } = opts || {};
+    if (destroyed) return false;
+    if (state.isScanning) {
+      if (isStreamHealthy()) return true;
+      await stopScanning({ internalSuspend: true });
+    }
+    if (state.isInitializing) return false;
     if (typeof navigator === 'undefined' || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       const msg =
         cfg.lang === 'el'
           ? 'Η πρόσβαση στην κάμερα απαιτεί HTTPS και υποστηριζόμενο browser.'
           : 'Camera access requires HTTPS and a supported browser.';
-      emitError({ name: 'HttpsRequiredError', message: msg }, msg);
-      return;
+      if (!silentOnFail) emitError({ name: 'HttpsRequiredError', message: msg }, msg);
+      return false;
     }
 
+    suspendedByVisibility = false;
+    suspendedWhilePaused = false;
     state.errorMessage = '';
     state.isInitializing = true;
     state.currentZoom = 1;
@@ -626,7 +725,24 @@ export function createQrScannerEngine(initialConfig = {}) {
         state.isNativeDetectorAvailable = Boolean(nativeDetector);
       }
 
-      let stream = await navigator.mediaDevices.getUserMedia(buildConstraints(state.selectedCameraId));
+      let stream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia(buildConstraints(state.selectedCameraId));
+      } catch (firstErr) {
+        // Right after phone unlock, FaceID / lock-screen HAL can hold the camera for ~300ms
+        if (
+          retryOnBusy &&
+          firstErr &&
+          (firstErr.name === 'NotReadableError' || firstErr.name === 'AbortError' || firstErr.name === 'OverconstrainedError')
+        ) {
+          await new Promise((r) => setTimeout(r, 450));
+          if (destroyed) return false;
+          stream = await navigator.mediaDevices.getUserMedia(buildConstraints(null));
+        } else {
+          throw firstErr;
+        }
+      }
+
       if (!state.selectedCameraId && state.cameras.length === 0) {
         const hasLabels = await enumerateRearCameras();
         if (hasLabels && state.selectedCameraId) {
@@ -641,10 +757,24 @@ export function createQrScannerEngine(initialConfig = {}) {
 
       if (!videoEl || destroyed) {
         stream.getTracks().forEach((t) => t.stop());
-        return;
+        return false;
       }
 
+      detachTrackListeners();
       mediaStream = stream;
+      const primaryTrack = stream.getVideoTracks && stream.getVideoTracks()[0];
+      if (primaryTrack && primaryTrack.addEventListener) {
+        const onEnded = () => {
+          if (state.isScanning && mediaStream === stream) {
+            handleUnexpectedStreamDeath();
+          }
+        };
+        primaryTrack.addEventListener('ended', onEnded);
+        activeTrackCleanup = () => {
+          try { primaryTrack.removeEventListener('ended', onEnded); } catch (_) {}
+        };
+      }
+
       videoEl.srcObject = stream;
       await new Promise((resolve) => {
         if (videoEl.readyState >= 1) {
@@ -681,15 +811,27 @@ export function createQrScannerEngine(initialConfig = {}) {
         }
         startQrLoop();
       }, 280);
+      return true;
     } catch (err) {
-      emitError(err);
+      if (!silentOnFail) {
+        emitError(err);
+      } else {
+        state.isScanning = false;
+      }
+      return false;
     } finally {
       state.isInitializing = false;
       notify();
     }
   }
 
-  async function stopScanning() {
+  async function stopScanning(opts = {}) {
+    const { internalSuspend = false } = opts || {};
+    if (!internalSuspend) {
+      suspendedByVisibility = false;
+      suspendedWhilePaused = false;
+    }
+    detachTrackListeners();
     if (scanInterval) {
       clearInterval(scanInterval);
       scanInterval = null;
@@ -732,9 +874,22 @@ export function createQrScannerEngine(initialConfig = {}) {
   }
 
   function resumeScanning() {
-    if (!state.isScanning) return;
+    if (!state.isScanning) {
+      if (suspendedByVisibility) {
+        suspendedWhilePaused = false;
+        scheduleWakeRestart(false);
+      }
+      return;
+    }
+    if (!isStreamHealthy()) {
+      handleUnexpectedStreamDeath();
+      return;
+    }
     state.isScanPaused = false;
     resetDedupe();
+    if (videoEl && videoEl.paused) {
+      videoEl.play().catch(() => {});
+    }
     notify();
     if (typeof cfg.onPausedChange === 'function') cfg.onPausedChange(false);
   }
@@ -868,8 +1023,63 @@ export function createQrScannerEngine(initialConfig = {}) {
     videoEl = el;
   }
 
+  function handleVisibilityChange() {
+    if (destroyed || typeof document === 'undefined') return;
+    if (document.visibilityState === 'hidden') {
+      if (state.isScanning || state.isInitializing) {
+        suspendedByVisibility = true;
+        suspendedWhilePaused = state.isScanPaused;
+        stopScanning({ internalSuspend: true });
+      }
+    } else if (document.visibilityState === 'visible') {
+      if (suspendedByVisibility) {
+        scheduleWakeRestart(suspendedWhilePaused);
+      } else if (state.isScanning && !isStreamHealthy()) {
+        handleUnexpectedStreamDeath();
+      }
+    }
+  }
+
+  function handlePageHide() {
+    if (destroyed) return;
+    if (state.isScanning || state.isInitializing) {
+      suspendedByVisibility = true;
+      suspendedWhilePaused = state.isScanPaused;
+      stopScanning({ internalSuspend: true });
+    }
+  }
+
+  function handleWindowWake() {
+    if (destroyed) return;
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+    if (suspendedByVisibility) {
+      scheduleWakeRestart(suspendedWhilePaused);
+    } else if (state.isScanning && !isStreamHealthy()) {
+      handleUnexpectedStreamDeath();
+    } else if (state.isScanning && videoEl && videoEl.paused && !state.isScanPaused) {
+      videoEl.play().catch(() => {});
+    }
+  }
+
+  if (typeof document !== 'undefined' && document.addEventListener) {
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+  }
+  if (typeof window !== 'undefined' && window.addEventListener) {
+    window.addEventListener('pagehide', handlePageHide);
+    window.addEventListener('pageshow', handleWindowWake);
+    window.addEventListener('focus', handleWindowWake);
+  }
+
   async function destroy() {
     destroyed = true;
+    if (typeof document !== 'undefined' && document.removeEventListener) {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    }
+    if (typeof window !== 'undefined' && window.removeEventListener) {
+      window.removeEventListener('pagehide', handlePageHide);
+      window.removeEventListener('pageshow', handleWindowWake);
+      window.removeEventListener('focus', handleWindowWake);
+    }
     await stopScanning();
     if (audioCtx && typeof audioCtx.close === 'function') {
       audioCtx.close().catch(() => {});

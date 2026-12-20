@@ -608,11 +608,31 @@ export default {
   mounted() {
     this.configureZXingWasmPath(this.wasmPath);
     this.initNativeQrDetector();
+    this._onVisibilityChange = () => this.handlePageVisibilityChange();
+    this._onWindowWake = () => this.handleWindowWake();
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", this._onVisibilityChange);
+    }
+    if (typeof window !== "undefined") {
+      window.addEventListener("pageshow", this._onWindowWake);
+      window.addEventListener("focus", this._onWindowWake);
+    }
     if (this.autoStart) {
       this.startScanning();
     }
   },
   beforeDestroy() {
+    if (typeof document !== "undefined" && this._onVisibilityChange) {
+      document.removeEventListener("visibilitychange", this._onVisibilityChange);
+    }
+    if (typeof window !== "undefined" && this._onWindowWake) {
+      window.removeEventListener("pageshow", this._onWindowWake);
+      window.removeEventListener("focus", this._onWindowWake);
+    }
+    if (this._wakeTimer) {
+      clearTimeout(this._wakeTimer);
+      this._wakeTimer = null;
+    }
     this.cleanupScanner();
     if (this.audioCtx && typeof this.audioCtx.close === "function") {
       this.audioCtx.close().catch(() => {});
@@ -901,7 +921,23 @@ export default {
         throw new Error("Video element not mounted.");
       }
 
+      if (this._trackCleanup) {
+        try { this._trackCleanup(); } catch (_) {}
+        this._trackCleanup = null;
+      }
       this.mediaStream = stream;
+      const primaryTrack = stream.getVideoTracks && stream.getVideoTracks()[0];
+      if (primaryTrack && primaryTrack.addEventListener) {
+        const onEnded = () => {
+          if (this.isScanning && this.mediaStream === stream) {
+            this.handleUnexpectedStreamLoss();
+          }
+        };
+        primaryTrack.addEventListener("ended", onEnded);
+        this._trackCleanup = () => {
+          try { primaryTrack.removeEventListener("ended", onEnded); } catch (_) {}
+        };
+      }
       video.srcObject = stream;
       await new Promise((resolve) => {
         if (video.readyState >= 1) {
@@ -918,16 +954,83 @@ export default {
       await video.play().catch(() => {});
     },
 
-    async startScanning() {
-      if (this.isScanning || this.isInitializing) return;
+    isStreamHealthy() {
+      const stream = this.mediaStream;
+      if (!stream || stream.active === false) return false;
+      const track = stream.getVideoTracks && stream.getVideoTracks()[0];
+      if (!track || track.readyState === "ended" || track.enabled === false) return false;
+      return true;
+    },
+
+    scheduleWakeRestart(restorePaused = false) {
+      if (this._wakeTimer) clearTimeout(this._wakeTimer);
+      this._wakeTimer = setTimeout(async () => {
+        this._wakeTimer = null;
+        if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+        if (this.isScanning && this.isStreamHealthy()) return;
+        await this.startScanning({ silentOnFail: true, retryOnBusy: true });
+        if (this.isScanning && restorePaused) {
+          this.pauseScanning();
+        }
+      }, 240);
+    },
+
+    async handleUnexpectedStreamLoss() {
+      const wasPaused = this.isScanPaused;
+      const isHidden = typeof document !== "undefined" && document.visibilityState === "hidden";
+      if (isHidden) {
+        this._suspendedByVisibility = true;
+        this._suspendedWhilePaused = wasPaused;
+        await this.stopScanning({ internalSuspend: true });
+        return;
+      }
+      await this.stopScanning({ internalSuspend: true });
+      this.scheduleWakeRestart(wasPaused);
+    },
+
+    handlePageVisibilityChange() {
+      if (typeof document === "undefined") return;
+      if (document.visibilityState === "hidden") {
+        if (this.isScanning || this.isInitializing) {
+          this._suspendedByVisibility = true;
+          this._suspendedWhilePaused = this.isScanPaused;
+          this.stopScanning({ internalSuspend: true });
+        }
+      } else if (document.visibilityState === "visible") {
+        if (this._suspendedByVisibility) {
+          this.scheduleWakeRestart(this._suspendedWhilePaused);
+        } else if (this.isScanning && !this.isStreamHealthy()) {
+          this.handleUnexpectedStreamLoss();
+        }
+      }
+    },
+
+    handleWindowWake() {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      if (this._suspendedByVisibility) {
+        this.scheduleWakeRestart(this._suspendedWhilePaused);
+      } else if (this.isScanning && !this.isStreamHealthy()) {
+        this.handleUnexpectedStreamLoss();
+      }
+    },
+
+    async startScanning(opts = {}) {
+      const { silentOnFail = false, retryOnBusy = false } = opts || {};
+      if (this.isScanning) {
+        if (this.isStreamHealthy()) return;
+        await this.stopScanning({ internalSuspend: true });
+      }
+      if (this.isInitializing) return;
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         const msg = this.lang === "el"
           ? "Η πρόσβαση στην κάμερα απαιτεί HTTPS και υποστηριζόμενο browser."
           : "Camera access requires HTTPS and a supported browser.";
-        this.emitError({ name: "HttpsRequiredError", message: msg }, msg);
+        if (!silentOnFail) this.emitError({ name: "HttpsRequiredError", message: msg }, msg);
         return;
       }
 
+      this._suspendedByVisibility = false;
+      this._suspendedWhilePaused = false;
       this.errorMessage = "";
       this.isInitializing = true;
       this.currentZoom = 1;
@@ -947,7 +1050,16 @@ export default {
           await this.initNativeQrDetector();
         }
 
-        await this.openCameraStream(this.selectedCameraId);
+        try {
+          await this.openCameraStream(this.selectedCameraId);
+        } catch (firstErr) {
+          if (retryOnBusy && firstErr && (firstErr.name === "NotReadableError" || firstErr.name === "AbortError" || firstErr.name === "OverconstrainedError")) {
+            await new Promise(r => setTimeout(r, 450));
+            await this.openCameraStream(null);
+          } else {
+            throw firstErr;
+          }
+        }
 
         this.isScanning = true;
         this.isScanPaused = false;
@@ -967,7 +1079,11 @@ export default {
           this.startQrVideoLoop();
         }, 300);
       } catch (err) {
-        this.emitError(err);
+        if (!silentOnFail) {
+          this.emitError(err);
+        } else {
+          this.isScanning = false;
+        }
       } finally {
         this.isInitializing = false;
       }
@@ -984,9 +1100,15 @@ export default {
     startQrVideoLoop() {
       if (!this.isScanning) return;
       if (this.nativeScanTimer) clearInterval(this.nativeScanTimer);
+      this._healthTick = 0;
 
       this.nativeScanTimer = setInterval(async () => {
-        if (!this.isScanning || this.isScanPaused || this.isDetecting) return;
+        if (!this.isScanning) return;
+        if (++this._healthTick % 20 === 0 && !this.isStreamHealthy()) {
+          this.handleUnexpectedStreamLoss();
+          return;
+        }
+        if (this.isScanPaused || this.isDetecting) return;
         const video = this.getVideoElement();
         if (!video || video.readyState < 2) return;
 
@@ -1150,7 +1272,16 @@ export default {
       this.detectedBox.show = false;
     },
 
-    async stopScanning() {
+    async stopScanning(opts = {}) {
+      const { internalSuspend = false } = opts || {};
+      if (!internalSuspend) {
+        this._suspendedByVisibility = false;
+        this._suspendedWhilePaused = false;
+      }
+      if (this._trackCleanup) {
+        try { this._trackCleanup(); } catch (_) {}
+        this._trackCleanup = null;
+      }
       this.stopQrVideoLoop();
       this.clearTimers();
       this.isScanPaused = false;

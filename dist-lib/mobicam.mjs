@@ -1,67 +1,14 @@
-import { readBarcodesFromImageData as x, setZXingModuleOverrides as M } from "zxing-wasm/reader";
-function C(a) {
-  if (!a || typeof a != "string")
-    return null;
-  const t = a.trim();
-  if (!t)
-    return null;
-  try {
-    const e = new URL(t);
-    if (e.protocol !== "http:" && e.protocol !== "https:" || !e.hostname)
-      return null;
-    const s = {};
-    return e.searchParams.forEach((i, n) => {
-      s[n] = i;
-    }), {
-      isUrl: !0,
-      type: "url",
-      url: e.toString(),
-      raw: t,
-      protocol: e.protocol,
-      origin: e.origin,
-      hostname: e.hostname,
-      port: e.port || "",
-      pathname: e.pathname,
-      search: e.search,
-      query: s,
-      hash: e.hash
-    };
-  } catch (e) {
-    return null;
-  }
-}
-function O(a) {
-  return !!C(a);
-}
-function R(a) {
-  if (!a || typeof a != "string")
-    return {
-      isUrl: !1,
-      type: "text",
-      url: null,
-      text: "",
-      raw: ""
-    };
-  const t = C(a);
-  if (t)
-    return t;
-  const e = a.trim();
-  return {
-    isUrl: !1,
-    type: "text",
-    url: null,
-    text: e,
-    raw: e
-  };
-}
-function I(a, t, e, s, i, n, o, c) {
+import { readBarcodesFromImageData as y, setZXingModuleOverrides as T } from "zxing-wasm/reader";
+import { p as M, a as R } from "./parser-C5q_qK6k.js";
+import { i as E } from "./parser-C5q_qK6k.js";
+function I(a, t, e, i, s, n, o, c) {
   var r = typeof a == "function" ? a.options : a;
   return t && (r.render = t, r.staticRenderFns = e, r._compiled = !0), r._scopeId = "data-v-" + n, {
     exports: a,
     options: r
   };
 }
-const w = {
+const x = {
   formats: ["QRCode"],
   tryHarder: !0,
   tryRotate: !0,
@@ -252,7 +199,7 @@ const w = {
     configureZXingWasmPath(a) {
       if (!a) return;
       const t = a.endsWith("/") ? a : `${a}/`;
-      M({
+      T({
         locateFile: (e) => `${t}${e}`
       });
     },
@@ -329,14 +276,14 @@ const w = {
     },
     findCameraZero(a) {
       if (!a || a.length === 0) return null;
-      const t = a.find((s) => {
-        const i = (s.label || "").toLowerCase();
-        return i.includes("0.5") || i.includes("0.6") || i.includes("front") || i.includes("selfie") ? !1 : i.includes("camera2 0") || i.includes("camera 0") || i.includes("cam 0") || i.includes("rear 0") || i.includes("back 0") || i.includes("facing back 0") || i.includes("id 0") || /\b0\b/.test(i);
+      const t = a.find((i) => {
+        const s = (i.label || "").toLowerCase();
+        return s.includes("0.5") || s.includes("0.6") || s.includes("front") || s.includes("selfie") ? !1 : s.includes("camera2 0") || s.includes("camera 0") || s.includes("cam 0") || s.includes("rear 0") || s.includes("back 0") || s.includes("facing back 0") || s.includes("id 0") || /\b0\b/.test(s);
       });
       if (t) return t;
-      const e = a.find((s) => {
-        const i = (s.label || "").toLowerCase();
-        return i.includes("ultra") || i.includes("0.5") || i.includes("0.6") || i.includes("tele") || i.includes("depth") || i.includes("macro") || i.includes("front") ? !1 : i.includes("main") || i.includes("primary") || i.includes("wide") || i.includes("back") || i.includes("rear");
+      const e = a.find((i) => {
+        const s = (i.label || "").toLowerCase();
+        return s.includes("ultra") || s.includes("0.5") || s.includes("0.6") || s.includes("tele") || s.includes("depth") || s.includes("macro") || s.includes("front") ? !1 : s.includes("main") || s.includes("primary") || s.includes("wide") || s.includes("back") || s.includes("rear");
       });
       return e || a[0];
     },
@@ -357,10 +304,10 @@ const w = {
           return !(!(o.includes("facing back") || o.includes("rear")) && (o.includes("front") || o.includes("user") || o.includes("selfie") || o.includes("μπροστά") || o.includes("face") || o.includes("camera2 1") || o.includes("forward")));
         });
         this.cameras = e.length > 0 ? e : t;
-        const s = this.findCameraZero(this.cameras);
-        this.normalCameraId = s ? s.id : this.cameras[0].id;
-        const i = this.cameras.find((n) => /\bmacro\b|\bclose\b/i.test(n.label || ""));
-        return this.macroCameraId = i ? i.id : null, this.hasMacroCamera = !!i, (!this.selectedCameraId || !this.cameras.some((n) => n.id === this.selectedCameraId)) && (this.selectedCameraId = this.normalCameraId), this.isMacroMode = !!(this.macroCameraId && this.selectedCameraId === this.macroCameraId), !0;
+        const i = this.findCameraZero(this.cameras);
+        this.normalCameraId = i ? i.id : this.cameras[0].id;
+        const s = this.cameras.find((n) => /\bmacro\b|\bclose\b/i.test(n.label || ""));
+        return this.macroCameraId = s ? s.id : null, this.hasMacroCamera = !!s, (!this.selectedCameraId || !this.cameras.some((n) => n.id === this.selectedCameraId)) && (this.selectedCameraId = this.normalCameraId), this.isMacroMode = !!(this.macroCameraId && this.selectedCameraId === this.macroCameraId), !0;
       } catch (a) {
         return !1;
       }
@@ -379,21 +326,21 @@ const w = {
     async openCameraStream(a = null) {
       let t = await navigator.mediaDevices.getUserMedia(this.buildVideoConstraints(a));
       if (!a && this.cameras.length === 0 && await this.fetchAvailableCameras() && this.selectedCameraId) {
-        const i = t.getVideoTracks()[0], n = i && i.getSettings ? i.getSettings().deviceId : null;
+        const s = t.getVideoTracks()[0], n = s && s.getSettings ? s.getSettings().deviceId : null;
         n && n !== this.selectedCameraId && (t.getTracks().forEach((o) => o.stop()), t = await navigator.mediaDevices.getUserMedia(this.buildVideoConstraints(this.selectedCameraId)));
       }
       const e = this.getVideoElement();
       if (!e)
-        throw t.getTracks().forEach((s) => s.stop()), new Error("Video element not mounted.");
-      this.mediaStream = t, e.srcObject = t, await new Promise((s) => {
+        throw t.getTracks().forEach((i) => i.stop()), new Error("Video element not mounted.");
+      this.mediaStream = t, e.srcObject = t, await new Promise((i) => {
         if (e.readyState >= 1) {
-          s();
+          i();
           return;
         }
-        const i = () => {
-          e.removeEventListener("loadedmetadata", i), s();
+        const s = () => {
+          e.removeEventListener("loadedmetadata", s), i();
         };
-        e.addEventListener("loadedmetadata", i), setTimeout(s, 1e3);
+        e.addEventListener("loadedmetadata", s), setTimeout(i, 1e3);
       }), await e.play().catch(() => {
       });
     },
@@ -438,52 +385,52 @@ const w = {
             !this.videoResolution && a.videoWidth && this.measureVideoResolution();
             const t = a.videoWidth, e = a.videoHeight;
             if (!t || !e || t < 50 || e < 50) return;
-            let s = null, i = !1, n = 0, o = 0, c = 1;
+            let i = null, s = !1, n = 0, o = 0, c = 1;
             const r = this.scanAreaMode === "box";
             if (this.nativeBarcodeDetector && !r)
               try {
                 const m = await this.nativeBarcodeDetector.detect(a);
-                m && m.length > 0 && m[0].rawValue && (s = {
+                m && m.length > 0 && m[0].rawValue && (i = {
                   text: m[0].rawValue,
                   box: m[0].boundingBox || null
                 });
               } catch (m) {
               }
-            if (!s && t >= 100) {
+            if (!i && t >= 100) {
               this.cropCanvas || (this.cropCanvas = document.createElement("canvas"), this.cropCtx = this.cropCanvas.getContext("2d", { willReadFrequently: !0 }));
               const m = this.frameTick++, p = r || m % 2 === 1;
               let l = t, h = e;
               if (p) {
                 const d = r ? Math.max(0.3, Math.min(0.95, this.localCrop / 100)) : 0.55, u = Math.floor(Math.min(t, e) * d);
-                n = Math.floor((t - u) / 2), o = Math.floor((e - u) / 2), l = u, h = u, i = !0, c = 1, this.cropCanvas.width = l, this.cropCanvas.height = h, this.cropCtx.drawImage(a, n, o, u, u, 0, 0, l, h);
+                n = Math.floor((t - u) / 2), o = Math.floor((e - u) / 2), l = u, h = u, s = !0, c = 1, this.cropCanvas.width = l, this.cropCanvas.height = h, this.cropCtx.drawImage(a, n, o, u, u, 0, 0, l, h);
               } else
-                c = Math.min(1, 1080 / Math.max(t, e)), l = Math.round(t * c), h = Math.round(e * c), i = !1, this.cropCanvas.width = l, this.cropCanvas.height = h, this.cropCtx.drawImage(a, 0, 0, t, e, 0, 0, l, h);
+                c = Math.min(1, 1080 / Math.max(t, e)), l = Math.round(t * c), h = Math.round(e * c), s = !1, this.cropCanvas.width = l, this.cropCanvas.height = h, this.cropCtx.drawImage(a, 0, 0, t, e, 0, 0, l, h);
               if (this.nativeBarcodeDetector && p)
                 try {
                   const d = await this.nativeBarcodeDetector.detect(this.cropCanvas);
-                  d && d.length > 0 && d[0].rawValue && (s = {
+                  d && d.length > 0 && d[0].rawValue && (i = {
                     text: d[0].rawValue,
                     box: d[0].boundingBox || null
                   });
                 } catch (d) {
                 }
               const v = !this.nativeBarcodeDetector || this.wasmTick++ % 3 === 0;
-              if (!s && v)
+              if (!i && v)
                 try {
-                  const d = this.cropCtx.getImageData(0, 0, l, h), u = await x(d, w);
+                  const d = this.cropCtx.getImageData(0, 0, l, h), u = await y(d, x);
                   if (u && u.length > 0 && u[0].text) {
                     const f = u[0];
                     let g = null;
                     if (f.position) {
-                      const b = Math.min(f.position.topLeft.x, f.position.bottomLeft.x), S = Math.max(f.position.topRight.x, f.position.bottomRight.x), y = Math.min(f.position.topLeft.y, f.position.topRight.y), T = Math.max(f.position.bottomLeft.y, f.position.bottomRight.y);
+                      const C = Math.min(f.position.topLeft.x, f.position.bottomLeft.x), _ = Math.max(f.position.topRight.x, f.position.bottomRight.x), b = Math.min(f.position.topLeft.y, f.position.topRight.y), S = Math.max(f.position.bottomLeft.y, f.position.bottomRight.y);
                       g = {
-                        x: b,
-                        y,
-                        width: Math.max(10, S - b),
-                        height: Math.max(10, T - y)
+                        x: C,
+                        y: b,
+                        width: Math.max(10, _ - C),
+                        height: Math.max(10, S - b)
                       };
                     }
-                    s = {
+                    i = {
                       text: f.text,
                       box: g
                     };
@@ -491,15 +438,15 @@ const w = {
                 } catch (d) {
                 }
             }
-            if (s && s.text && this.handleScanSuccess(
-              s.text,
-              { format: "QR_CODE", raw: s },
+            if (i && i.text && this.handleScanSuccess(
+              i.text,
+              { format: "QR_CODE", raw: i },
               { source: "camera" }
-            ) && s.box) {
+            ) && i.box) {
               const p = a.getBoundingClientRect(), l = Math.max(p.width / t, p.height / e), h = (t * l - p.width) / 2, v = (e * l - p.height) / 2;
-              let d = s.box.x / c, u = s.box.y / c;
-              const f = s.box.width / c, g = s.box.height / c;
-              i && (d += n, u += o), this.detectedBox = {
+              let d = i.box.x / c, u = i.box.y / c;
+              const f = i.box.width / c, g = i.box.height / c;
+              s && (d += n, u += o), this.detectedBox = {
                 show: !0,
                 x: d * l - h,
                 y: u * l - v,
@@ -535,14 +482,14 @@ const w = {
     async cleanupScanner() {
       await this.stopScanning();
     },
-    handleScanSuccess(a, t = null, { source: e = "camera", bypassCooldown: s = !1 } = {}) {
+    handleScanSuccess(a, t = null, { source: e = "camera", bypassCooldown: i = !1 } = {}) {
       if (!a || typeof a != "string") return !1;
-      const i = a.trim();
-      if (!i || !s && this.isScanPaused) return !1;
-      const n = Date.now(), o = C(i);
+      const s = a.trim();
+      if (!s || !i && this.isScanPaused) return !1;
+      const n = Date.now(), o = M(s);
       if (this.localUrlOnly && !o)
         return this.$emit("invalid-qr", {
-          text: i,
+          text: s,
           source: e,
           timestamp: (/* @__PURE__ */ new Date()).toISOString()
         }), e === "file" ? this.errorMessage = this.lang === "el" ? "Ο κωδικός QR στην εικόνα δεν περιέχει έγκυρο σύνδεσμο (http/https URL)." : "The QR code in this image does not contain a valid http/https URL." : n - this.lastInvalidToastAt > 2500 && (this.lastInvalidToastAt = n, this.showToast(
@@ -550,20 +497,20 @@ const w = {
           "warning",
           1800
         )), !1;
-      if (!s && this.localPreventConsecutive && this.lastConfirmedText === i)
+      if (!i && this.localPreventConsecutive && this.lastConfirmedText === s)
         return n - this.lastDuplicateToastAt > 2500 && (this.lastDuplicateToastAt = n, this.showToast(
           this.lang === "el" ? "✓ Ήδη σαρώθηκε (σαρώστε επόμενο QR)" : "✓ Already scanned (scan next QR)",
           "info",
           1500
         )), !1;
-      if (!s && this.cooldownMs > 0) {
+      if (!i && this.cooldownMs > 0) {
         if (Object.keys(this.recentScans).forEach((r) => {
           n - this.recentScans[r] >= this.cooldownMs && delete this.recentScans[r];
-        }), this.recentScans[i] && n - this.recentScans[i] < this.cooldownMs)
-          return this.recentScans[i] = n, !1;
-        this.recentScans[i] = n;
+        }), this.recentScans[s] && n - this.recentScans[s] < this.cooldownMs)
+          return this.recentScans[s] = n, !1;
+        this.recentScans[s] = n;
       }
-      if (this.lastConfirmedText = i, this.scanFlashActive = !0, this.scanFlashTimer && clearTimeout(this.scanFlashTimer), this.scanFlashTimer = setTimeout(() => {
+      if (this.lastConfirmedText = s, this.scanFlashActive = !0, this.scanFlashTimer && clearTimeout(this.scanFlashTimer), this.scanFlashTimer = setTimeout(() => {
         this.scanFlashActive = !1;
       }, 250), this.localSound)
         try {
@@ -575,10 +522,10 @@ const w = {
           navigator.vibrate(80);
         } catch (r) {
         }
-      const c = o || R(i);
+      const c = o || R(s);
       return this.$emit("scan", {
         url: o ? o.url : null,
-        text: i,
+        text: s,
         isUrl: !!o,
         parsedUrl: o || null,
         parsed: c,
@@ -590,10 +537,10 @@ const w = {
     },
     async cycleCamera() {
       if (this.cameras.length < 2) return;
-      const t = (this.cameras.findIndex((i) => i.id === this.selectedCameraId) + 1) % this.cameras.length, e = this.cameras[t];
+      const t = (this.cameras.findIndex((s) => s.id === this.selectedCameraId) + 1) % this.cameras.length, e = this.cameras[t];
       this.selectedCameraId = e.id, this.isMacroMode = !!(this.macroCameraId && e.id === this.macroCameraId);
-      const s = e.label || `Camera ${t + 1}`;
-      this.showToast(`📷 ${s}`, "info", 2e3), await this.restartScanner();
+      const i = e.label || `Camera ${t + 1}`;
+      this.showToast(`📷 ${i}`, "info", 2e3), await this.restartScanner();
     },
     checkHardwareCapabilities() {
       try {
@@ -613,40 +560,40 @@ const w = {
     async syncTrackConstraints(a = {}) {
       const t = this.getActiveVideoTrack();
       if (!t) return !1;
-      const e = t.getCapabilities && t.getCapabilities() || {}, s = {
+      const e = t.getCapabilities && t.getCapabilities() || {}, i = {
         torch: !!this.isTorchOn,
         focusMode: "continuous",
         exposureMode: "continuous",
         whiteBalanceMode: "continuous"
       };
       if (e.zoom && this.currentZoom !== 1) {
-        const i = e.zoom.min || 1, n = e.zoom.max || 1;
-        s.zoom = Math.max(i, Math.min(this.currentZoom, n));
+        const s = e.zoom.min || 1, n = e.zoom.max || 1;
+        i.zoom = Math.max(s, Math.min(this.currentZoom, n));
       }
       if (e.exposureCompensation)
         if (this.isTorchOn) {
-          const i = e.exposureCompensation.min !== void 0 ? e.exposureCompensation.min : -2;
-          s.exposureCompensation = Math.max(i, -1);
+          const s = e.exposureCompensation.min !== void 0 ? e.exposureCompensation.min : -2;
+          i.exposureCompensation = Math.max(s, -1);
         } else
-          s.exposureCompensation = 0;
-      Object.assign(s, a);
+          i.exposureCompensation = 0;
+      Object.assign(i, a);
       try {
-        return await t.applyConstraints({ advanced: [s] }), !0;
-      } catch (i) {
+        return await t.applyConstraints({ advanced: [i] }), !0;
+      } catch (s) {
       }
       try {
-        const i = { torch: !!this.isTorchOn };
-        return (!e.focusMode || Array.isArray(e.focusMode) && e.focusMode.includes("continuous")) && (i.focusMode = "continuous"), await t.applyConstraints({ advanced: [i] }), !0;
-      } catch (i) {
+        const s = { torch: !!this.isTorchOn };
+        return (!e.focusMode || Array.isArray(e.focusMode) && e.focusMode.includes("continuous")) && (s.focusMode = "continuous"), await t.applyConstraints({ advanced: [s] }), !0;
+      } catch (s) {
       }
       try {
         await t.applyConstraints({ advanced: [{ torch: !!this.isTorchOn }] });
         try {
           await t.applyConstraints({ advanced: [{ focusMode: "continuous" }] });
-        } catch (i) {
+        } catch (s) {
         }
         return !0;
-      } catch (i) {
+      } catch (s) {
       }
       return !1;
     },
@@ -706,16 +653,16 @@ const w = {
       const e = Math.hypot(
         a.touches[0].clientX - a.touches[1].clientX,
         a.touches[0].clientY - a.touches[1].clientY
-      ) / this.initialPinchDistance, s = this.maxZoom > 1 ? this.maxZoom : 4, i = Math.max(this.minZoom, Math.min(this.initialPinchZoom * e, s));
-      this.applySpecificZoom(i);
+      ) / this.initialPinchDistance, i = this.maxZoom > 1 ? this.maxZoom : 4, s = Math.max(this.minZoom, Math.min(this.initialPinchZoom * e, i));
+      this.applySpecificZoom(s);
     },
     handleTouchEnd(a) {
       a.touches.length < 2 && (this.initialPinchDistance = null);
     },
     async handleViewportClick(a) {
       if (!this.isScanning) return;
-      const t = this.$refs.viewportBox.getBoundingClientRect(), e = a.clientX - t.left, s = a.clientY - t.top;
-      this.focusIndicator = { show: !0, x: e, y: s, timer: null }, this.focusIndicator.timer && clearTimeout(this.focusIndicator.timer), this.focusIndicator.timer = setTimeout(() => {
+      const t = this.$refs.viewportBox.getBoundingClientRect(), e = a.clientX - t.left, i = a.clientY - t.top;
+      this.focusIndicator = { show: !0, x: e, y: i, timer: null }, this.focusIndicator.timer && clearTimeout(this.focusIndicator.timer), this.focusIndicator.timer = setTimeout(() => {
         this.focusIndicator.show = !1;
       }, 1e3), await this.triggerActiveRefocus();
     },
@@ -723,11 +670,11 @@ const w = {
       this.$refs.fileInput && this.$refs.fileInput.click();
     },
     async decodeQrFromImageElement(a) {
-      const t = document.createElement("canvas"), e = t.getContext("2d", { willReadFrequently: !0 }), s = Math.max(a.width, a.height), i = s > 1800 ? [1600, Math.min(s, 3e3)] : [s];
-      for (let n = 0; n < i.length; n++) {
-        const o = i[n], c = Math.min(1, o / s), r = Math.max(1, Math.round(a.width * c)), m = Math.max(1, Math.round(a.height * c));
+      const t = document.createElement("canvas"), e = t.getContext("2d", { willReadFrequently: !0 }), i = Math.max(a.width, a.height), s = i > 1800 ? [1600, Math.min(i, 3e3)] : [i];
+      for (let n = 0; n < s.length; n++) {
+        const o = s[n], c = Math.min(1, o / i), r = Math.max(1, Math.round(a.width * c)), m = Math.max(1, Math.round(a.height * c));
         t.width = r, t.height = m, e.drawImage(a, 0, 0, r, m);
-        const p = e.getImageData(0, 0, r, m), l = await x(p, w);
+        const p = e.getImageData(0, 0, r, m), l = await y(p, x);
         if (l && l.length > 0 && l[0].text)
           return l[0].text;
         if (this.nativeBarcodeDetector || await this.initNativeQrDetector(), this.nativeBarcodeDetector)
@@ -746,14 +693,14 @@ const w = {
       this.errorMessage = "";
       const e = URL.createObjectURL(t);
       try {
-        const s = new Image();
-        s.src = e, await new Promise((o, c) => {
-          s.onload = o, s.onerror = c;
+        const i = new Image();
+        i.src = e, await new Promise((o, c) => {
+          i.onload = o, i.onerror = c;
         });
-        const i = await this.decodeQrFromImageElement(s);
-        if (i) {
+        const s = await this.decodeQrFromImageElement(i);
+        if (s) {
           this.handleScanSuccess(
-            i,
+            s,
             { format: "QR_CODE" },
             { source: "file", bypassCooldown: !0 }
           );
@@ -761,9 +708,9 @@ const w = {
         }
         const n = this.lang === "el" ? "Δεν εντοπίστηκε έγκυρος κωδικός QR στην εικόνα." : "Could not detect a valid QR code in this image.";
         this.emitError({ name: "QrNotFoundError", message: n }, n);
-      } catch (s) {
-        const i = this.lang === "el" ? "Αποτυχία ανάγνωσης του αρχείου εικόνας." : "Failed to decode the selected image file.";
-        this.emitError({ name: "ImageDecodeError", message: i }, i);
+      } catch (i) {
+        const s = this.lang === "el" ? "Αποτυχία ανάγνωσης του αρχείου εικόνας." : "Failed to decode the selected image file.";
+        this.emitError({ name: "ImageDecodeError", message: s }, s);
       } finally {
         URL.revokeObjectURL(e), a.target.value = "";
       }
@@ -785,81 +732,81 @@ const w = {
 };
 var A = function() {
   var t = this, e = t._self._c;
-  return e("div", { staticClass: "scanner-wrapper" }, [e("input", { ref: "fileInput", staticClass: "hidden-file-input", attrs: { type: "file", accept: "image/*" }, on: { change: t.handleFileUpload } }), t.showAdvanced && t.showSettings ? e("div", { staticClass: "settings-panel" }, [e("div", { staticClass: "panel-header" }, [e("h4", [t._v("🔧 " + t._s(t.lang === "el" ? "Ρυθμίσεις Κάμερας & QR" : "Camera & QR Settings"))]), e("button", { staticClass: "btn-close", attrs: { type: "button" }, on: { click: function(s) {
+  return e("div", { staticClass: "scanner-wrapper" }, [e("input", { ref: "fileInput", staticClass: "hidden-file-input", attrs: { type: "file", accept: "image/*" }, on: { change: t.handleFileUpload } }), t.showAdvanced && t.showSettings ? e("div", { staticClass: "settings-panel" }, [e("div", { staticClass: "panel-header" }, [e("h4", [t._v("🔧 " + t._s(t.lang === "el" ? "Ρυθμίσεις Κάμερας & QR" : "Camera & QR Settings"))]), e("button", { staticClass: "btn-close", attrs: { type: "button" }, on: { click: function(i) {
     t.showSettings = !1;
-  } } }, [t._v("✕")])]), e("div", { staticClass: "setting-group engine-info-group" }, [e("label", [t._v(t._s(t.lang === "el" ? "Μηχανή Ανάγνωσης QR:" : "QR Engine:"))]), e("div", { staticClass: "engine-status-row" }, [e("span", { staticClass: "engine-pill", class: { "hw-active": t.isNativeDetectorAvailable } }, [t._v(" " + t._s(t.isNativeDetectorAvailable ? "⚡ Native GPU ML Kit + ZXing WASM" : "⚙️ ZXing C++ WebAssembly (QR)") + " ")])]), e("small", [t._v(" " + t._s(t.lang === "el" ? "Διπλή ανάλυση (Πλήρες κάδρο + 1:1 κέντρο) αποκλειστικά για QR κωδικούς εγγράφων." : "Dual-pass (Full frame + 1:1 native center crop) dedicated to document QR codes.") + " ")])]), e("div", { staticClass: "setting-group" }, [e("label", [t._v(t._s(t.lang === "el" ? "Φίλτρο Περιεχομένου QR:" : "QR Payload Filter:"))]), e("div", { staticClass: "pill-group" }, [e("button", { class: ["pill-btn", { selected: t.localUrlOnly }], attrs: { type: "button" }, on: { click: function(s) {
+  } } }, [t._v("✕")])]), e("div", { staticClass: "setting-group engine-info-group" }, [e("label", [t._v(t._s(t.lang === "el" ? "Μηχανή Ανάγνωσης QR:" : "QR Engine:"))]), e("div", { staticClass: "engine-status-row" }, [e("span", { staticClass: "engine-pill", class: { "hw-active": t.isNativeDetectorAvailable } }, [t._v(" " + t._s(t.isNativeDetectorAvailable ? "⚡ Native GPU ML Kit + ZXing WASM" : "⚙️ ZXing C++ WebAssembly (QR)") + " ")])]), e("small", [t._v(" " + t._s(t.lang === "el" ? "Διπλή ανάλυση (Πλήρες κάδρο + 1:1 κέντρο) αποκλειστικά για QR κωδικούς εγγράφων." : "Dual-pass (Full frame + 1:1 native center crop) dedicated to document QR codes.") + " ")])]), e("div", { staticClass: "setting-group" }, [e("label", [t._v(t._s(t.lang === "el" ? "Φίλτρο Περιεχομένου QR:" : "QR Payload Filter:"))]), e("div", { staticClass: "pill-group" }, [e("button", { class: ["pill-btn", { selected: t.localUrlOnly }], attrs: { type: "button" }, on: { click: function(i) {
     t.localUrlOnly = !0;
-  } } }, [t._v(" 🔗 " + t._s(t.lang === "el" ? "Μόνο Σύνδεσμοι URL (http/https)" : "URLs Only (http/https)") + " ")]), e("button", { class: ["pill-btn", { selected: !t.localUrlOnly }], attrs: { type: "button" }, on: { click: function(s) {
+  } } }, [t._v(" 🔗 " + t._s(t.lang === "el" ? "Μόνο Σύνδεσμοι URL (http/https)" : "URLs Only (http/https)") + " ")]), e("button", { class: ["pill-btn", { selected: !t.localUrlOnly }], attrs: { type: "button" }, on: { click: function(i) {
     t.localUrlOnly = !1;
-  } } }, [t._v(" 📄 " + t._s(t.lang === "el" ? "Όλα τα QR" : "Any QR Payload") + " ")])])]), t.cameras.length > 0 ? e("div", { staticClass: "setting-group camera-selection-group" }, [e("label", [t._v("📷 " + t._s(t.lang === "el" ? "Πίσω Κάμερα:" : "Rear Camera:"))]), e("select", { directives: [{ name: "model", rawName: "v-model", value: t.selectedCameraId, expression: "selectedCameraId" }], staticClass: "camera-select-dropdown", on: { change: [function(s) {
-    var i = Array.prototype.filter.call(s.target.options, function(n) {
+  } } }, [t._v(" 📄 " + t._s(t.lang === "el" ? "Όλα τα QR" : "Any QR Payload") + " ")])])]), t.cameras.length > 0 ? e("div", { staticClass: "setting-group camera-selection-group" }, [e("label", [t._v("📷 " + t._s(t.lang === "el" ? "Πίσω Κάμερα:" : "Rear Camera:"))]), e("select", { directives: [{ name: "model", rawName: "v-model", value: t.selectedCameraId, expression: "selectedCameraId" }], staticClass: "camera-select-dropdown", on: { change: [function(i) {
+    var s = Array.prototype.filter.call(i.target.options, function(n) {
       return n.selected;
     }).map(function(n) {
       var o = "_value" in n ? n._value : n.value;
       return o;
     });
-    t.selectedCameraId = s.target.multiple ? i : i[0];
-  }, t.onCameraSelectChange] } }, t._l(t.cameras, function(s, i) {
-    return e("option", { key: s.id, domProps: { value: s.id } }, [t._v(" " + t._s(t.isCameraZero(s) ? "⭐ " + (s.label || "Camera 0") + " (" + (t.lang === "el" ? "Κύρια - Φακός & AF" : "Main - Flash & AF") + ")" : s.label || `Camera ${i + 1}`) + " ")]);
-  }), 0), e("div", { staticClass: "camera-caps-summary" }, [e("span", { staticClass: "cap-tag", class: { "cap-ok": t.hasTorch, "cap-no": !t.hasTorch } }, [t._v(" " + t._s(t.hasTorch ? t.lang === "el" ? "🔦 Φακός LED: ΝΑΙ" : "🔦 Torch: YES" : t.lang === "el" ? "💡 Φακός LED: ΟΧΙ" : "💡 Torch: NO") + " ")]), e("span", { staticClass: "cap-tag cap-ok" }, [t._v("🎯 Autofocus")]), t.videoResolution ? e("span", { staticClass: "cap-tag" }, [t._v("📐 " + t._s(t.videoResolution))]) : t._e(), t.maxZoom > 1 ? e("span", { staticClass: "cap-tag" }, [t._v("🔍 " + t._s(t.maxZoom.toFixed(1)) + "x")]) : t._e()])]) : t._e(), t.hasMacroCamera ? e("div", { staticClass: "setting-group macro-setting-box" }, [e("div", { staticClass: "setting-row" }, [e("label", [t._v("🌿 " + t._s(t.lang === "el" ? "Φακός Macro" : "Hardware Macro Lens"))]), e("button", { class: ["pill-btn", { selected: t.isMacroMode }], attrs: { type: "button" }, on: { click: t.toggleMacroMode } }, [t._v(" " + t._s(t.isMacroMode ? "✔ " + (t.lang === "el" ? "ΕΝΕΡΓΟΣ" : "ACTIVE") : t.lang === "el" ? "ΑΝΕΝΕΡΓΟΣ" : "OFF") + " ")])])]) : t._e(), e("div", { staticClass: "setting-group filter-setting-box" }, [e("label", [t._v(t._s(t.lang === "el" ? "Εικόνα & Αντίθεση:" : "Image & Contrast:"))]), e("div", { staticClass: "pill-group" }, [e("button", { class: ["pill-btn", { selected: t.isFlipped }], attrs: { type: "button" }, on: { click: t.toggleFlip } }, [t._v(" 🪞 " + t._s(t.lang === "el" ? "Καθρέφτης (Flip)" : "Mirror Flip") + " ")]), e("button", { class: ["pill-btn", { selected: t.isHighContrast }], attrs: { type: "button" }, on: { click: function(s) {
+    t.selectedCameraId = i.target.multiple ? s : s[0];
+  }, t.onCameraSelectChange] } }, t._l(t.cameras, function(i, s) {
+    return e("option", { key: i.id, domProps: { value: i.id } }, [t._v(" " + t._s(t.isCameraZero(i) ? "⭐ " + (i.label || "Camera 0") + " (" + (t.lang === "el" ? "Κύρια - Φακός & AF" : "Main - Flash & AF") + ")" : i.label || `Camera ${s + 1}`) + " ")]);
+  }), 0), e("div", { staticClass: "camera-caps-summary" }, [e("span", { staticClass: "cap-tag", class: { "cap-ok": t.hasTorch, "cap-no": !t.hasTorch } }, [t._v(" " + t._s(t.hasTorch ? t.lang === "el" ? "🔦 Φακός LED: ΝΑΙ" : "🔦 Torch: YES" : t.lang === "el" ? "💡 Φακός LED: ΟΧΙ" : "💡 Torch: NO") + " ")]), e("span", { staticClass: "cap-tag cap-ok" }, [t._v("🎯 Autofocus")]), t.videoResolution ? e("span", { staticClass: "cap-tag" }, [t._v("📐 " + t._s(t.videoResolution))]) : t._e(), t.maxZoom > 1 ? e("span", { staticClass: "cap-tag" }, [t._v("🔍 " + t._s(t.maxZoom.toFixed(1)) + "x")]) : t._e()])]) : t._e(), t.hasMacroCamera ? e("div", { staticClass: "setting-group macro-setting-box" }, [e("div", { staticClass: "setting-row" }, [e("label", [t._v("🌿 " + t._s(t.lang === "el" ? "Φακός Macro" : "Hardware Macro Lens"))]), e("button", { class: ["pill-btn", { selected: t.isMacroMode }], attrs: { type: "button" }, on: { click: t.toggleMacroMode } }, [t._v(" " + t._s(t.isMacroMode ? "✔ " + (t.lang === "el" ? "ΕΝΕΡΓΟΣ" : "ACTIVE") : t.lang === "el" ? "ΑΝΕΝΕΡΓΟΣ" : "OFF") + " ")])])]) : t._e(), e("div", { staticClass: "setting-group filter-setting-box" }, [e("label", [t._v(t._s(t.lang === "el" ? "Εικόνα & Αντίθεση:" : "Image & Contrast:"))]), e("div", { staticClass: "pill-group" }, [e("button", { class: ["pill-btn", { selected: t.isFlipped }], attrs: { type: "button" }, on: { click: t.toggleFlip } }, [t._v(" 🪞 " + t._s(t.lang === "el" ? "Καθρέφτης (Flip)" : "Mirror Flip") + " ")]), e("button", { class: ["pill-btn", { selected: t.isHighContrast }], attrs: { type: "button" }, on: { click: function(i) {
     t.isHighContrast = !t.isHighContrast;
-  } } }, [t._v(" 🌓 " + t._s(t.lang === "el" ? "Ενίσχυση Αντίθεσης" : "High Contrast") + " ")])])]), e("div", { staticClass: "setting-group" }, [e("label", [t._v(t._s(t.lang === "el" ? "Περιοχή Σάρωσης:" : "Scan Area:"))]), e("div", { staticClass: "pill-group" }, [e("button", { class: ["pill-btn", { selected: t.scanAreaMode === "full" }], attrs: { type: "button" }, on: { click: function(s) {
+  } } }, [t._v(" 🌓 " + t._s(t.lang === "el" ? "Ενίσχυση Αντίθεσης" : "High Contrast") + " ")])])]), e("div", { staticClass: "setting-group" }, [e("label", [t._v(t._s(t.lang === "el" ? "Περιοχή Σάρωσης:" : "Scan Area:"))]), e("div", { staticClass: "pill-group" }, [e("button", { class: ["pill-btn", { selected: t.scanAreaMode === "full" }], attrs: { type: "button" }, on: { click: function(i) {
     return t.setScanAreaMode("full");
-  } } }, [t._v(" 🌐 " + t._s(t.lang === "el" ? "Πλήρες Κάδρο + 1:1 Κέντρο" : "Full Frame + 1:1 Center") + " ")]), e("button", { class: ["pill-btn", { selected: t.scanAreaMode === "box" }], attrs: { type: "button" }, on: { click: function(s) {
+  } } }, [t._v(" 🌐 " + t._s(t.lang === "el" ? "Πλήρες Κάδρο + 1:1 Κέντρο" : "Full Frame + 1:1 Center") + " ")]), e("button", { class: ["pill-btn", { selected: t.scanAreaMode === "box" }], attrs: { type: "button" }, on: { click: function(i) {
     return t.setScanAreaMode("box");
-  } } }, [t._v(" 🎯 " + t._s(t.lang === "el" ? "Μόνο Πλαίσιο Κέντρου" : "Target Box Only") + " ")])])]), t.scanAreaMode === "box" ? e("div", { staticClass: "setting-group" }, [e("label", [t._v(t._s(t.lang === "el" ? "Μέγεθος Πλαισίου:" : "Box Size:") + " " + t._s(t.localCrop) + "%")]), e("input", { directives: [{ name: "model", rawName: "v-model.number", value: t.localCrop, expression: "localCrop", modifiers: { number: !0 } }], attrs: { type: "range", min: "30", max: "95" }, domProps: { value: t.localCrop }, on: { __r: function(s) {
-    t.localCrop = t._n(s.target.value);
-  }, blur: function(s) {
+  } } }, [t._v(" 🎯 " + t._s(t.lang === "el" ? "Μόνο Πλαίσιο Κέντρου" : "Target Box Only") + " ")])])]), t.scanAreaMode === "box" ? e("div", { staticClass: "setting-group" }, [e("label", [t._v(t._s(t.lang === "el" ? "Μέγεθος Πλαισίου:" : "Box Size:") + " " + t._s(t.localCrop) + "%")]), e("input", { directives: [{ name: "model", rawName: "v-model.number", value: t.localCrop, expression: "localCrop", modifiers: { number: !0 } }], attrs: { type: "range", min: "30", max: "95" }, domProps: { value: t.localCrop }, on: { __r: function(i) {
+    t.localCrop = t._n(i.target.value);
+  }, blur: function(i) {
     return t.$forceUpdate();
-  } } })]) : t._e(), t.maxZoom > 1 ? e("div", { staticClass: "setting-group" }, [e("label", [t._v("Zoom: " + t._s(t.currentZoom.toFixed(1)) + "x")]), e("input", { directives: [{ name: "model", rawName: "v-model.number", value: t.currentZoom, expression: "currentZoom", modifiers: { number: !0 } }], attrs: { type: "range", min: t.minZoom, max: t.maxZoom, step: "0.1" }, domProps: { value: t.currentZoom }, on: { input: function(s) {
+  } } })]) : t._e(), t.maxZoom > 1 ? e("div", { staticClass: "setting-group" }, [e("label", [t._v("Zoom: " + t._s(t.currentZoom.toFixed(1)) + "x")]), e("input", { directives: [{ name: "model", rawName: "v-model.number", value: t.currentZoom, expression: "currentZoom", modifiers: { number: !0 } }], attrs: { type: "range", min: t.minZoom, max: t.maxZoom, step: "0.1" }, domProps: { value: t.currentZoom }, on: { input: function(i) {
     return t.applySpecificZoom(t.currentZoom);
-  }, __r: function(s) {
-    t.currentZoom = t._n(s.target.value);
-  }, blur: function(s) {
+  }, __r: function(i) {
+    t.currentZoom = t._n(i.target.value);
+  }, blur: function(i) {
     return t.$forceUpdate();
-  } } })]) : t._e(), e("div", { staticClass: "setting-group toggles-row" }, [e("label", { staticClass: "checkbox-label" }, [e("input", { directives: [{ name: "model", rawName: "v-model", value: t.localSound, expression: "localSound" }], attrs: { type: "checkbox" }, domProps: { checked: Array.isArray(t.localSound) ? t._i(t.localSound, null) > -1 : t.localSound }, on: { change: function(s) {
-    var i = t.localSound, n = s.target, o = !!n.checked;
-    if (Array.isArray(i)) {
-      var c = null, r = t._i(i, c);
-      n.checked ? r < 0 && (t.localSound = i.concat([c])) : r > -1 && (t.localSound = i.slice(0, r).concat(i.slice(r + 1)));
+  } } })]) : t._e(), e("div", { staticClass: "setting-group toggles-row" }, [e("label", { staticClass: "checkbox-label" }, [e("input", { directives: [{ name: "model", rawName: "v-model", value: t.localSound, expression: "localSound" }], attrs: { type: "checkbox" }, domProps: { checked: Array.isArray(t.localSound) ? t._i(t.localSound, null) > -1 : t.localSound }, on: { change: function(i) {
+    var s = t.localSound, n = i.target, o = !!n.checked;
+    if (Array.isArray(s)) {
+      var c = null, r = t._i(s, c);
+      n.checked ? r < 0 && (t.localSound = s.concat([c])) : r > -1 && (t.localSound = s.slice(0, r).concat(s.slice(r + 1)));
     } else
       t.localSound = o;
-  } } }), e("span", [t._v("🔔 " + t._s(t.lang === "el" ? "Ήχος" : "Beep"))])]), e("label", { staticClass: "checkbox-label" }, [e("input", { directives: [{ name: "model", rawName: "v-model", value: t.localVibrate, expression: "localVibrate" }], attrs: { type: "checkbox" }, domProps: { checked: Array.isArray(t.localVibrate) ? t._i(t.localVibrate, null) > -1 : t.localVibrate }, on: { change: function(s) {
-    var i = t.localVibrate, n = s.target, o = !!n.checked;
-    if (Array.isArray(i)) {
-      var c = null, r = t._i(i, c);
-      n.checked ? r < 0 && (t.localVibrate = i.concat([c])) : r > -1 && (t.localVibrate = i.slice(0, r).concat(i.slice(r + 1)));
+  } } }), e("span", [t._v("🔔 " + t._s(t.lang === "el" ? "Ήχος" : "Beep"))])]), e("label", { staticClass: "checkbox-label" }, [e("input", { directives: [{ name: "model", rawName: "v-model", value: t.localVibrate, expression: "localVibrate" }], attrs: { type: "checkbox" }, domProps: { checked: Array.isArray(t.localVibrate) ? t._i(t.localVibrate, null) > -1 : t.localVibrate }, on: { change: function(i) {
+    var s = t.localVibrate, n = i.target, o = !!n.checked;
+    if (Array.isArray(s)) {
+      var c = null, r = t._i(s, c);
+      n.checked ? r < 0 && (t.localVibrate = s.concat([c])) : r > -1 && (t.localVibrate = s.slice(0, r).concat(s.slice(r + 1)));
     } else
       t.localVibrate = o;
-  } } }), e("span", [t._v("📳 " + t._s(t.lang === "el" ? "Δόνηση" : "Vibrate"))])])]), e("div", { staticClass: "setting-group", staticStyle: { "margin-top": "12px", "margin-bottom": "0" } }, [e("label", { staticClass: "checkbox-label" }, [e("input", { directives: [{ name: "model", rawName: "v-model", value: t.localPreventConsecutive, expression: "localPreventConsecutive" }], attrs: { type: "checkbox" }, domProps: { checked: Array.isArray(t.localPreventConsecutive) ? t._i(t.localPreventConsecutive, null) > -1 : t.localPreventConsecutive }, on: { change: function(s) {
-    var i = t.localPreventConsecutive, n = s.target, o = !!n.checked;
-    if (Array.isArray(i)) {
-      var c = null, r = t._i(i, c);
-      n.checked ? r < 0 && (t.localPreventConsecutive = i.concat([c])) : r > -1 && (t.localPreventConsecutive = i.slice(0, r).concat(i.slice(r + 1)));
+  } } }), e("span", [t._v("📳 " + t._s(t.lang === "el" ? "Δόνηση" : "Vibrate"))])])]), e("div", { staticClass: "setting-group", staticStyle: { "margin-top": "12px", "margin-bottom": "0" } }, [e("label", { staticClass: "checkbox-label" }, [e("input", { directives: [{ name: "model", rawName: "v-model", value: t.localPreventConsecutive, expression: "localPreventConsecutive" }], attrs: { type: "checkbox" }, domProps: { checked: Array.isArray(t.localPreventConsecutive) ? t._i(t.localPreventConsecutive, null) > -1 : t.localPreventConsecutive }, on: { change: function(i) {
+    var s = t.localPreventConsecutive, n = i.target, o = !!n.checked;
+    if (Array.isArray(s)) {
+      var c = null, r = t._i(s, c);
+      n.checked ? r < 0 && (t.localPreventConsecutive = s.concat([c])) : r > -1 && (t.localPreventConsecutive = s.slice(0, r).concat(s.slice(r + 1)));
     } else
       t.localPreventConsecutive = o;
-  } } }), e("span", [t._v("🛡️ " + t._s(t.lang === "el" ? "Αποφυγή διπλής σάρωσης στη σειρά" : "Block consecutive duplicate scans"))])])])]) : t._e(), e("div", { staticClass: "action-bar action-bar-top" }, [e("div", { staticClass: "action-bar-split" }, [t.isScanning ? [t.isScanPaused ? e("button", { staticClass: "mobicam-btn mobicam-btn-primary mobicam-btn-grow", attrs: { type: "button" }, on: { click: t.resumeScanning } }, [t._v(" ▶ " + t._s(t.lang === "el" ? "Επόμενο QR" : "Scan Next QR") + " ")]) : t._e(), e("button", { staticClass: "mobicam-btn mobicam-btn-danger mobicam-btn-grow", attrs: { type: "button" }, on: { click: t.stopScanning } }, [t._v(" ⏹ " + t._s(t.lang === "el" ? "Διακοπή" : "Stop") + " ")])] : e("button", { staticClass: "mobicam-btn mobicam-btn-primary mobicam-btn-grow", attrs: { type: "button", disabled: t.isInitializing }, on: { click: t.startScanning } }, [t.isInitializing ? e("span", { staticClass: "spinner" }, [t._v("⏳ " + t._s(t.lang === "el" ? "Εκκίνηση Κάμερας..." : "Starting Camera..."))]) : e("span", [t._v("▶ " + t._s(t.lang === "el" ? "Σάρωση QR" : "Scan QR"))])]), e("button", { staticClass: "mobicam-btn-icon", attrs: { type: "button", title: t.lang === "el" ? "Σάρωση QR από εικόνα / αρχείο" : "Scan QR from image file" }, on: { click: t.triggerFileInput } }, [t._v(" 📁 ")]), t.showAdvanced ? e("button", { class: ["mobicam-btn-icon", { active: t.showSettings }], attrs: { type: "button", title: t.lang === "el" ? "Ρυθμίσεις" : "Settings" }, on: { click: function(s) {
+  } } }), e("span", [t._v("🛡️ " + t._s(t.lang === "el" ? "Αποφυγή διπλής σάρωσης στη σειρά" : "Block consecutive duplicate scans"))])])])]) : t._e(), e("div", { staticClass: "action-bar action-bar-top" }, [e("div", { staticClass: "action-bar-split" }, [t.isScanning ? [t.isScanPaused ? e("button", { staticClass: "mobicam-btn mobicam-btn-primary mobicam-btn-grow", attrs: { type: "button" }, on: { click: t.resumeScanning } }, [t._v(" ▶ " + t._s(t.lang === "el" ? "Επόμενο QR" : "Scan Next QR") + " ")]) : t._e(), e("button", { staticClass: "mobicam-btn mobicam-btn-danger mobicam-btn-grow", attrs: { type: "button" }, on: { click: t.stopScanning } }, [t._v(" ⏹ " + t._s(t.lang === "el" ? "Διακοπή" : "Stop") + " ")])] : e("button", { staticClass: "mobicam-btn mobicam-btn-primary mobicam-btn-grow", attrs: { type: "button", disabled: t.isInitializing }, on: { click: t.startScanning } }, [t.isInitializing ? e("span", { staticClass: "spinner" }, [t._v("⏳ " + t._s(t.lang === "el" ? "Εκκίνηση Κάμερας..." : "Starting Camera..."))]) : e("span", [t._v("▶ " + t._s(t.lang === "el" ? "Σάρωση QR" : "Scan QR"))])]), e("button", { staticClass: "mobicam-btn-icon", attrs: { type: "button", title: t.lang === "el" ? "Σάρωση QR από εικόνα / αρχείο" : "Scan QR from image file" }, on: { click: t.triggerFileInput } }, [t._v(" 📁 ")]), t.showAdvanced ? e("button", { class: ["mobicam-btn-icon", { active: t.showSettings }], attrs: { type: "button", title: t.lang === "el" ? "Ρυθμίσεις" : "Settings" }, on: { click: function(i) {
     t.showSettings = !t.showSettings;
   } } }, [t._v(" ⚙️ ")]) : t._e()], 2)]), e("div", { ref: "viewportBox", staticClass: "viewport-box", class: { "macro-active-viewport": t.isMacroMode, "is-idle": !t.isScanning }, on: { touchstart: t.handleTouchStart, touchmove: t.handleTouchMove, touchend: t.handleTouchEnd, click: t.handleViewportClick } }, [e("transition", { attrs: { name: "toast-fade" } }, [t.toastMessage ? e("div", { class: ["scanner-toast", `toast-${t.toastType}`] }, [e("span", [t._v(t._s(t.toastMessage))])]) : t._e()]), e("div", { directives: [{ name: "show", rawName: "v-show", value: t.isScanning, expression: "isScanning" }], staticClass: "qr-video-target", style: t.cssZoomTransform, attrs: { id: t.elementId } }, [e("video", { ref: "videoEl", staticClass: "scanner-video", attrs: { autoplay: "", playsinline: "", muted: "" }, domProps: { muted: !0 } })]), t.focusIndicator.show ? e("div", { staticClass: "focus-indicator", class: { "macro-focus": t.isMacroMode }, style: { left: t.focusIndicator.x + "px", top: t.focusIndicator.y + "px" } }) : t._e(), t.detectedBox.show ? e("div", { staticClass: "detected-box-overlay", style: {
     left: t.detectedBox.x + "px",
     top: t.detectedBox.y + "px",
     width: t.detectedBox.w + "px",
     height: t.detectedBox.h + "px"
-  } }) : t._e(), t.isScanning ? t._e() : e("div", { staticClass: "idle-placeholder", on: { click: function(s) {
-    return s.stopPropagation(), t.startScanning.apply(null, arguments);
-  } } }, [t._m(0), e("p", { staticClass: "idle-text" }, [t._v(t._s(t.lang === "el" ? "Κάμερα QR σε αναμονή" : "QR Camera in standby"))]), e("span", { staticClass: "idle-sub" }, [t._v(t._s(t.lang === "el" ? "Πατήστε για σάρωση QR ή επιλέξτε εικόνα" : "Tap to scan QR code or upload an image"))])]), t.isScanning && t.isScanPaused ? e("div", { staticClass: "paused-overlay", on: { click: function(s) {
-    return s.stopPropagation(), t.resumeScanning.apply(null, arguments);
-  } } }, [e("div", { staticClass: "paused-pill" }, [e("span", [t._v("✔ " + t._s(t.lang === "el" ? "Σαρώθηκε! Πατήστε για επόμενο" : "Scanned! Tap to scan next"))])])]) : t._e(), t.isScanning && !t.isScanPaused ? e("div", { staticClass: "viewfinder-overlay", class: { "box-mode": t.scanAreaMode === "box", "macro-overlay": t.isMacroMode } }, [e("div", { staticClass: "reticle-box", class: { "macro-reticle": t.isMacroMode }, style: t.reticleBoxStyle }, [t.showLaser ? e("div", { staticClass: "laser-beam", class: { "laser-macro": t.isMacroMode } }) : t._e(), e("div", { staticClass: "corner top-left" }), e("div", { staticClass: "corner top-right" }), e("div", { staticClass: "corner bottom-left" }), e("div", { staticClass: "corner bottom-right" }), t.isMacroMode ? e("div", { staticClass: "macro-crosshair" }, [e("div", { staticClass: "crosshair-h" }), e("div", { staticClass: "crosshair-v" }), e("div", { staticClass: "crosshair-box" })]) : t._e()]), t.scanFlashActive ? e("div", { staticClass: "scan-flash-overlay" }) : t._e()]) : t._e(), t.isScanning && t.isMacroMode ? e("div", { staticClass: "macro-hud-badge" }, [e("span", { staticClass: "macro-glow-dot" }), e("span", [t._v("🌿 MACRO LENS")])]) : t._e(), t.isScanning ? e("div", { staticClass: "floating-overlay-controls" }, [t.hasMacroCamera ? e("button", { class: ["icon-btn", "macro-btn", { active: t.isMacroMode }], attrs: { type: "button", title: t.lang === "el" ? "Εναλλαγή σε φακό Macro" : "Switch to Macro Lens" }, on: { click: function(s) {
-    return s.stopPropagation(), t.toggleMacroMode.apply(null, arguments);
-  } } }, [t._v(" 🌿 ")]) : t._e(), e("button", { class: ["icon-btn", "torch-btn", { active: t.isTorchOn }], attrs: { type: "button", title: t.lang === "el" ? "Φακός" : "Flashlight" }, on: { click: function(s) {
-    return s.stopPropagation(), t.toggleTorch.apply(null, arguments);
-  } } }, [t._v(" " + t._s(t.isTorchOn ? "🔦" : "💡") + " ")]), t.cameras.length > 1 ? e("button", { staticClass: "icon-btn", attrs: { type: "button", title: t.lang === "el" ? "Εναλλαγή Κάμερας" : "Switch Camera" }, on: { click: function(s) {
-    return s.stopPropagation(), t.cycleCamera.apply(null, arguments);
-  } } }, [t._v(" 🔄 ")]) : t._e()]) : t._e(), t.isScanning ? e("div", { staticClass: "floating-zoom-bar" }, t._l(t.availableZoomPresets, function(s) {
-    return e("button", { key: s.val, class: ["zoom-pill", { active: Math.abs(t.currentZoom - s.val) < 0.15 }], attrs: { type: "button" }, on: { click: function(i) {
-      return i.stopPropagation(), t.applySpecificZoom(s.val);
-    } } }, [t._v(" " + t._s(s.label) + " ")]);
-  }), 0) : t._e()], 1), t.showAdvanced && t.isScanning ? e("div", { staticClass: "status-badges-container" }, [e("div", { staticClass: "badge-row" }, [e("span", { staticClass: "info-badge engine-badge" }, [t._v(" " + t._s(t.isNativeDetectorAvailable ? "⚡ ML Kit + WASM QR" : "⚙️ ZXing WASM QR") + " ")]), t.videoResolution ? e("span", { staticClass: "info-badge camera-badge" }, [t._v(" 📐 " + t._s(t.videoResolution) + " ")]) : t._e(), e("span", { staticClass: "info-badge", class: t.isMacroMode ? "macro-status-badge" : "mode-badge" }, [t._v(" " + t._s(t.isMacroMode ? "🌿 Macro Lens" : t.localUrlOnly ? "🔗 QR URL" : "🎯 QR") + " ")]), t.isHighContrast ? e("span", { staticClass: "info-badge contrast-badge" }, [t._v(" 🌓 High Contrast ")]) : t._e(), t.currentZoom !== 1 ? e("span", { staticClass: "info-badge zoom-badge" }, [t._v(" 🔍 " + t._s(t.currentZoom.toFixed(1)) + "x ")]) : t._e(), t.isTorchOn ? e("span", { staticClass: "info-badge torch-active-badge" }, [t._v(" 🔦 " + t._s(t.lang === "el" ? "Φακός ON" : "Flash ON") + " ")]) : t._e()])]) : t._e(), t.errorMessage ? e("div", { staticClass: "error-banner" }, [e("span", [t._v("⚠️ " + t._s(t.errorMessage))]), e("button", { staticClass: "btn-dismiss-err", attrs: { type: "button" }, on: { click: function(s) {
+  } }) : t._e(), t.isScanning ? t._e() : e("div", { staticClass: "idle-placeholder", on: { click: function(i) {
+    return i.stopPropagation(), t.startScanning.apply(null, arguments);
+  } } }, [t._m(0), e("p", { staticClass: "idle-text" }, [t._v(t._s(t.lang === "el" ? "Κάμερα QR σε αναμονή" : "QR Camera in standby"))]), e("span", { staticClass: "idle-sub" }, [t._v(t._s(t.lang === "el" ? "Πατήστε για σάρωση QR ή επιλέξτε εικόνα" : "Tap to scan QR code or upload an image"))])]), t.isScanning && t.isScanPaused ? e("div", { staticClass: "paused-overlay", on: { click: function(i) {
+    return i.stopPropagation(), t.resumeScanning.apply(null, arguments);
+  } } }, [e("div", { staticClass: "paused-pill" }, [e("span", [t._v("✔ " + t._s(t.lang === "el" ? "Σαρώθηκε! Πατήστε για επόμενο" : "Scanned! Tap to scan next"))])])]) : t._e(), t.isScanning && !t.isScanPaused ? e("div", { staticClass: "viewfinder-overlay", class: { "box-mode": t.scanAreaMode === "box", "macro-overlay": t.isMacroMode } }, [e("div", { staticClass: "reticle-box", class: { "macro-reticle": t.isMacroMode }, style: t.reticleBoxStyle }, [t.showLaser ? e("div", { staticClass: "laser-beam", class: { "laser-macro": t.isMacroMode } }) : t._e(), e("div", { staticClass: "corner top-left" }), e("div", { staticClass: "corner top-right" }), e("div", { staticClass: "corner bottom-left" }), e("div", { staticClass: "corner bottom-right" }), t.isMacroMode ? e("div", { staticClass: "macro-crosshair" }, [e("div", { staticClass: "crosshair-h" }), e("div", { staticClass: "crosshair-v" }), e("div", { staticClass: "crosshair-box" })]) : t._e()]), t.scanFlashActive ? e("div", { staticClass: "scan-flash-overlay" }) : t._e()]) : t._e(), t.isScanning && t.isMacroMode ? e("div", { staticClass: "macro-hud-badge" }, [e("span", { staticClass: "macro-glow-dot" }), e("span", [t._v("🌿 MACRO LENS")])]) : t._e(), t.isScanning ? e("div", { staticClass: "floating-overlay-controls" }, [t.hasMacroCamera ? e("button", { class: ["icon-btn", "macro-btn", { active: t.isMacroMode }], attrs: { type: "button", title: t.lang === "el" ? "Εναλλαγή σε φακό Macro" : "Switch to Macro Lens" }, on: { click: function(i) {
+    return i.stopPropagation(), t.toggleMacroMode.apply(null, arguments);
+  } } }, [t._v(" 🌿 ")]) : t._e(), e("button", { class: ["icon-btn", "torch-btn", { active: t.isTorchOn }], attrs: { type: "button", title: t.lang === "el" ? "Φακός" : "Flashlight" }, on: { click: function(i) {
+    return i.stopPropagation(), t.toggleTorch.apply(null, arguments);
+  } } }, [t._v(" " + t._s(t.isTorchOn ? "🔦" : "💡") + " ")]), t.cameras.length > 1 ? e("button", { staticClass: "icon-btn", attrs: { type: "button", title: t.lang === "el" ? "Εναλλαγή Κάμερας" : "Switch Camera" }, on: { click: function(i) {
+    return i.stopPropagation(), t.cycleCamera.apply(null, arguments);
+  } } }, [t._v(" 🔄 ")]) : t._e()]) : t._e(), t.isScanning ? e("div", { staticClass: "floating-zoom-bar" }, t._l(t.availableZoomPresets, function(i) {
+    return e("button", { key: i.val, class: ["zoom-pill", { active: Math.abs(t.currentZoom - i.val) < 0.15 }], attrs: { type: "button" }, on: { click: function(s) {
+      return s.stopPropagation(), t.applySpecificZoom(i.val);
+    } } }, [t._v(" " + t._s(i.label) + " ")]);
+  }), 0) : t._e()], 1), t.showAdvanced && t.isScanning ? e("div", { staticClass: "status-badges-container" }, [e("div", { staticClass: "badge-row" }, [e("span", { staticClass: "info-badge engine-badge" }, [t._v(" " + t._s(t.isNativeDetectorAvailable ? "⚡ ML Kit + WASM QR" : "⚙️ ZXing WASM QR") + " ")]), t.videoResolution ? e("span", { staticClass: "info-badge camera-badge" }, [t._v(" 📐 " + t._s(t.videoResolution) + " ")]) : t._e(), e("span", { staticClass: "info-badge", class: t.isMacroMode ? "macro-status-badge" : "mode-badge" }, [t._v(" " + t._s(t.isMacroMode ? "🌿 Macro Lens" : t.localUrlOnly ? "🔗 QR URL" : "🎯 QR") + " ")]), t.isHighContrast ? e("span", { staticClass: "info-badge contrast-badge" }, [t._v(" 🌓 High Contrast ")]) : t._e(), t.currentZoom !== 1 ? e("span", { staticClass: "info-badge zoom-badge" }, [t._v(" 🔍 " + t._s(t.currentZoom.toFixed(1)) + "x ")]) : t._e(), t.isTorchOn ? e("span", { staticClass: "info-badge torch-active-badge" }, [t._v(" 🔦 " + t._s(t.lang === "el" ? "Φακός ON" : "Flash ON") + " ")]) : t._e()])]) : t._e(), t.errorMessage ? e("div", { staticClass: "error-banner" }, [e("span", [t._v("⚠️ " + t._s(t.errorMessage))]), e("button", { staticClass: "btn-dismiss-err", attrs: { type: "button" }, on: { click: function(i) {
     t.errorMessage = "";
   } } }, [t._v("✕")])]) : t._e()]);
 }, Z = [function() {
@@ -873,16 +820,16 @@ var A = function() {
   null,
   "1b152f92"
 );
-const _ = D.exports, B = _;
+const w = D.exports, B = w;
 function P(a) {
-  a.component("QrScanner", B), a.component("BarcodeScanner", _);
+  a.component("QrScanner", B), a.component("BarcodeScanner", w);
 }
 export {
-  _ as BarcodeScanner,
+  w as BarcodeScanner,
   B as QrScanner,
   B as default,
   P as install,
-  O as isHttpUrl,
-  C as parseQrUrl,
+  E as isHttpUrl,
+  M as parseQrUrl,
   R as parseScanResult
 };

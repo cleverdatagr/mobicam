@@ -1123,28 +1123,48 @@ export default {
           if (!vw || !vh || vw < 50 || vh < 50) return;
 
           let detectedCode = null;
-          let fromCrop = false;
           let cropX = 0;
           let cropY = 0;
           let frameScale = 1;
 
           const forceBoxMode = this.scanAreaMode === "box";
 
-          // Pass 1: Native GPU ML Kit on full unclipped video
-          if (this.nativeBarcodeDetector && !forceBoxMode) {
-            try {
-              const fullResults = await this.nativeBarcodeDetector.detect(video);
-              if (fullResults && fullResults.length > 0 && fullResults[0].rawValue) {
-                detectedCode = {
-                  text: fullResults[0].rawValue,
-                  box: fullResults[0].boundingBox || null
-                };
-              }
-            } catch (_) {}
-          }
+          // Compute exact on-screen visible sensor region under CSS `object-fit: cover` (+ digital zoom)
+          // so off-screen pixels clipped outside `.viewport-box` are NEVER scanned.
+          const viewportEl =
+            (video.closest && video.closest(".viewport-box, .mobicam-viewport")) ||
+            video.parentElement ||
+            video;
+          const boxRect = viewportEl.getBoundingClientRect();
+          const boxW = boxRect.width > 20 ? boxRect.width : 0;
+          const boxH = boxRect.height > 20 ? boxRect.height : 0;
+          const digitalZoom = Math.max(1, this.digitalZoomFallback || 1);
 
-          // Pass 2: Canvas extraction (alternating 1:1 native-sensor center crop & full frame)
-          if (!detectedCode && vw >= 100) {
+          let visW;
+          let visH;
+          let effectiveScale;
+          if (boxW > 0 && boxH > 0) {
+            const baseCoverScale = Math.max(boxW / vw, boxH / vh);
+            effectiveScale = baseCoverScale * digitalZoom;
+            visW = Math.min(vw, Math.round(boxW / effectiveScale));
+            visH = Math.min(vh, Math.round(boxH / effectiveScale));
+          } else {
+            const minSide = Math.round(Math.min(vw, vh) / digitalZoom);
+            visW = minSide;
+            visH = minSide;
+            effectiveScale = 1;
+          }
+          const visX = Math.max(0, Math.floor((vw - visW) / 2));
+          const visY = Math.max(0, Math.floor((vh - visH) / 2));
+
+          const insetX = Math.floor(visW * 0.03);
+          const insetY = Math.floor(visH * 0.03);
+          const safeVisX = visX + insetX;
+          const safeVisY = visY + insetY;
+          const safeVisW = Math.max(40, visW - insetX * 2);
+          const safeVisH = Math.max(40, visH - insetY * 2);
+
+          if (vw >= 100 && safeVisW >= 40 && safeVisH >= 40) {
             if (!this.cropCanvas) {
               this.cropCanvas = document.createElement("canvas");
               this.cropCtx = this.cropCanvas.getContext("2d", { willReadFrequently: true });
@@ -1153,35 +1173,38 @@ export default {
             const tick = this.frameTick++;
             const useCenterDetailCrop = forceBoxMode || (tick % 2 === 1);
 
-            let canvasW = vw;
-            let canvasH = vh;
+            let srcW;
+            let srcH;
+            let canvasW;
+            let canvasH;
 
             if (useCenterDetailCrop) {
               const cropRatio = forceBoxMode
                 ? Math.max(0.3, Math.min(0.95, this.localCrop / 100))
-                : 0.55;
-              const cropW = Math.floor(Math.min(vw, vh) * cropRatio);
-              cropX = Math.floor((vw - cropW) / 2);
-              cropY = Math.floor((vh - cropW) / 2);
-              canvasW = cropW;
-              canvasH = cropW;
-              fromCrop = true;
+                : 0.58;
+              srcW = Math.max(40, Math.floor(Math.min(safeVisW, safeVisH) * cropRatio));
+              srcH = srcW;
+              cropX = visX + Math.floor((visW - srcW) / 2);
+              cropY = visY + Math.floor((visH - srcH) / 2);
               frameScale = 1;
-              this.cropCanvas.width = canvasW;
-              this.cropCanvas.height = canvasH;
-              this.cropCtx.drawImage(video, cropX, cropY, cropW, cropW, 0, 0, canvasW, canvasH);
+              canvasW = srcW;
+              canvasH = srcH;
             } else {
-              frameScale = Math.min(1, 1080 / Math.max(vw, vh));
-              canvasW = Math.round(vw * frameScale);
-              canvasH = Math.round(vh * frameScale);
-              fromCrop = false;
-              this.cropCanvas.width = canvasW;
-              this.cropCanvas.height = canvasH;
-              this.cropCtx.drawImage(video, 0, 0, vw, vh, 0, 0, canvasW, canvasH);
+              cropX = safeVisX;
+              cropY = safeVisY;
+              srcW = safeVisW;
+              srcH = safeVisH;
+              frameScale = Math.min(1, 1080 / Math.max(srcW, srcH));
+              canvasW = Math.max(40, Math.round(srcW * frameScale));
+              canvasH = Math.max(40, Math.round(srcH * frameScale));
             }
 
-            // Native GPU ML Kit on 1:1 center detail crop (catches tiny dense shipping-doc QRs)
-            if (this.nativeBarcodeDetector && useCenterDetailCrop) {
+            this.cropCanvas.width = canvasW;
+            this.cropCanvas.height = canvasH;
+            this.cropCtx.drawImage(video, cropX, cropY, srcW, srcH, 0, 0, canvasW, canvasH);
+
+            // Pass 1: Native GPU ML Kit strictly on the visible-viewport canvas crop
+            if (this.nativeBarcodeDetector) {
               try {
                 const cropResults = await this.nativeBarcodeDetector.detect(this.cropCanvas);
                 if (cropResults && cropResults.length > 0 && cropResults[0].rawValue) {
@@ -1193,7 +1216,7 @@ export default {
               } catch (_) {}
             }
 
-            // ZXing-C++ WebAssembly QR Reader (primary on iOS/desktop; every 3rd tick backup on Android)
+            // Pass 2: ZXing-C++ WebAssembly QR Reader strictly on the visible-viewport canvas crop
             const shouldRunWasm = !this.nativeBarcodeDetector || (this.wasmTick++ % 3 === 0);
             if (!detectedCode && shouldRunWasm) {
               try {
@@ -1230,28 +1253,18 @@ export default {
               { source: "camera" }
             );
 
-            if (accepted && detectedCode.box) {
-              const videoRect = video.getBoundingClientRect();
-              const coverScale = Math.max(videoRect.width / vw, videoRect.height / vh);
-              const offsetX = (vw * coverScale - videoRect.width) / 2;
-              const offsetY = (vh * coverScale - videoRect.height) / 2;
-
-              let bx = detectedCode.box.x / frameScale;
-              let by = detectedCode.box.y / frameScale;
-              const bw = detectedCode.box.width / frameScale;
-              const bh = detectedCode.box.height / frameScale;
-
-              if (fromCrop) {
-                bx += cropX;
-                by += cropY;
-              }
+            if (accepted && detectedCode.box && boxW > 0 && boxH > 0) {
+              const sx = cropX + (detectedCode.box.x / frameScale);
+              const sy = cropY + (detectedCode.box.y / frameScale);
+              const sw = detectedCode.box.width / frameScale;
+              const sh = detectedCode.box.height / frameScale;
 
               this.detectedBox = {
                 show: true,
-                x: bx * coverScale - offsetX,
-                y: by * coverScale - offsetY,
-                w: bw * coverScale,
-                h: bh * coverScale
+                x: (sx - visX) * effectiveScale,
+                y: (sy - visY) * effectiveScale,
+                w: sw * effectiveScale,
+                h: sh * effectiveScale
               };
               if (this.detectedBoxTimer) clearTimeout(this.detectedBoxTimer);
               this.detectedBoxTimer = setTimeout(() => { this.detectedBox.show = false; }, 350);
